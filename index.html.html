@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>FactoryPulse — Probe Dashboard</title>
+<style>
+  :root {
+    --bg: #0b0f17;
+    --card: #131a26;
+    --border: #233047;
+    --text: #e6edf7;
+    --muted: #8b9bb4;
+    --accent: #38bdf8;
+    --ok: #22c55e;
+    --warn: #f59e0b;
+    --err: #ef4444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 14px;
+    padding-bottom: 40px;
+    line-height: 1.4;
+  }
+  .container { max-width: 820px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px;
+  }
+  .brand h1 { font-size: 1.15rem; letter-spacing: 0.5px; }
+  .brand span { font-size: 0.75rem; color: var(--muted); }
+  .badge {
+    font-size: 0.75rem; font-weight: 700; padding: 5px 10px; border-radius: 999px;
+    background: rgba(239,68,68,0.15); color: var(--err); border: 1px solid rgba(239,68,68,0.4);
+  }
+  .badge.connected {
+    background: rgba(34,197,94,0.15); color: var(--ok); border-color: rgba(34,197,94,0.4);
+  }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px;
+  }
+  .card h2 {
+    font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.7px;
+    color: var(--muted); margin-bottom: 10px;
+  }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  button {
+    flex: 1; min-width: 120px; padding: 12px 14px; border-radius: 10px; border: none;
+    font-size: 0.92rem; font-weight: 600; cursor: pointer; transition: opacity 0.15s;
+  }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-connect { background: var(--accent); color: #04131c; }
+  .btn-disconnect { background: rgba(239,68,68,0.18); color: #fca5a5; border: 1px solid rgba(239,68,68,0.4); }
+  .btn-secondary { background: #1e293b; color: var(--text); border: 1px solid var(--border); }
+  input[type="text"] {
+    flex: 2; min-width: 160px; padding: 11px 12px; border-radius: 10px;
+    border: 1px solid var(--border); background: #0d131f; color: var(--text); font-size: 0.95rem;
+  }
+  .points { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .pt {
+    text-align: center; padding: 8px 4px; border-radius: 10px;
+    background: #0d131f; border: 1px solid var(--border); font-size: 0.72rem; color: var(--muted);
+  }
+  .pt.done { border-color: var(--ok); color: var(--ok); background: rgba(34,197,94,0.1); font-weight: 700; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; }
+  .metric {
+    background: #0d131f; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
+  }
+  .metric .label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; }
+  .metric .val { font-size: 1.05rem; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .metric .sub { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+  canvas {
+    width: 100%; height: 120px; background: #090d14; border: 1px solid var(--border);
+    border-radius: 10px; display: block; margin-top: 6px;
+  }
+  .chart-wrap { margin-bottom: 12px; }
+  .chart-wrap:last-child { margin-bottom: 0; }
+  .chart-title { font-size: 0.78rem; color: var(--muted); display: flex; justify-content: space-between; }
+  pre {
+    background: #090d14; border: 1px solid var(--border); border-radius: 10px; padding: 10px;
+    font-size: 0.74rem; color: #94a3b8; max-height: 170px; overflow-y: auto; white-space: pre-wrap; word-break: break-all;
+  }
+  .notice {
+    font-size: 0.78rem; color: var(--warn); background: rgba(245,158,11,0.1);
+    border: 1px solid rgba(245,158,11,0.3); border-radius: 10px; padding: 10px 12px; display: none;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="brand">
+      <h1>FACTORY PULSE</h1>
+      <span id="transportInfo">Ready · USB-C OTG / Desktop</span>
+    </div>
+    <div id="statusBadge" class="badge">DISCONNECTED</div>
+  </header>
+
+  <div id="envNotice" class="notice"></div>
+
+  <div class="card">
+    <h2>1. Probe Connection</h2>
+    <div class="row">
+      <button id="btnConnect" class="btn-connect">Connect Probe</button>
+      <button id="btnDisconnect" class="btn-disconnect" disabled>Disconnect</button>
+    </div>
+    <div class="row" style="margin-top: 10px;">
+      <input id="machineInput" type="text" maxlength="23" placeholder="Machine name (e.g. Pump_01)" value="Motor_01" />
+      <button id="btnSetMachine" class="btn-secondary" disabled>Set Machine</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2. Measurement Points (Press START on Probe)</h2>
+    <div class="points">
+      <div class="pt" id="pt-1">1. MOTOR DE</div>
+      <div class="pt" id="pt-2">2. DRIVEN DE</div>
+      <div class="pt" id="pt-3">3. TERM. BOX</div>
+      <div class="pt" id="pt-4">4. MOTOR NDE</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>3. Latest Point Summary <span id="activePointLabel" style="color:var(--accent);float:right;">--</span></h2>
+    <div class="grid">
+      <div class="metric">
+        <div class="label">Vibration RMS (g)</div>
+        <div class="val" id="mVibRms">--</div>
+        <div class="sub" id="mVibPeak">Peak: -- | Overruns: --</div>
+      </div>
+      <div class="metric">
+        <div class="label">Acoustic (INMP441)</div>
+        <div class="val" id="mMic">--</div>
+        <div class="sub" id="mMicSub">16 kHz · 1.0 s window</div>
+      </div>
+      <div class="metric">
+        <div class="label">Magnetic Mean (mT)</div>
+        <div class="val" id="mHallMean">--</div>
+        <div class="sub" id="mHallRms">RMS: --</div>
+      </div>
+      <div class="metric">
+        <div class="label">Temperature (MLX)</div>
+        <div class="val" id="mTemp">--</div>
+        <div class="sub" id="mAmb">Ambient: --</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>4. Raw Sensor Waveforms</h2>
+    <div class="chart-wrap">
+      <div class="chart-title"><span>ADXL345 Vibration (X: cyan, Y: amber, Z: green)</span><span id="cVibInfo">0 samples</span></div>
+      <canvas id="canvasVib" width="760" height="120"></canvas>
+    </div>
+    <div class="chart-wrap">
+      <div class="chart-title"><span>INMP441 Acoustic Waveform</span><span id="cMicInfo">0 samples</span></div>
+      <canvas id="canvasMic" width="760" height="120"></canvas>
+    </div>
+    <div class="chart-wrap">
+      <div class="chart-title"><span>TLV493D Magnetic Field (X: cyan, Y: amber, Z: green)</span><span id="cHallInfo">0 samples</span></div>
+      <canvas id="canvasHall" width="760" height="120"></canvas>
+    </div>
+    <div class="row" style="margin-top: 12px;">
+      <button id="btnDownload" class="btn-secondary" disabled>Download Raw JSON</button>
+      <button id="btnClearLog" class="btn-secondary">Clear Log</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Serial Log</h2>
+    <pre id="logBox"></pre>
+  </div>
+</div>
+
+<script>
+(() => {
+  const BAUD = 921600;
+  const $ = id => document.getElementById(id);
+
+  // State
+  let transport = null;      // { type: 'serial'|'usb', write(str), close() }
+  let helloTimer = null;
+  let rxBuffer = "";
+  let currentBegin = null;
+  let capturedScans = [];
+
+  // UI Helpers
+  function log(msg) {
+    const ts = new Date().toLocaleTimeString();
+    const box = $("logBox");
+    box.textContent += `[${ts}] ${msg}\n`;
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function setConnectedUI(isConn, modeLabel = "") {
+    const badge = $("statusBadge");
+    badge.textContent = isConn ? "CONNECTED" : "DISCONNECTED";
+    badge.className = isConn ? "badge connected" : "badge";
+    $("transportInfo").textContent = isConn ? `Connected via ${modeLabel}` : "Ready · USB-C OTG / Desktop";
+    $("btnConnect").disabled = isConn;
+    $("btnDisconnect").disabled = !isConn;
+    $("btnSetMachine").disabled = !isConn;
+  }
+
+  function showNotice(msg) {
+    const el = $("envNotice");
+    el.textContent = msg;
+    el.style.display = "block";
+  }
+
+  // Check browser capabilities on load
+  if (!window.isSecureContext) {
+    showNotice("Warning: USB/Serial requires HTTPS or localhost. On Android, host this file on GitHub Pages or a local HTTPS/localhost server.");
+  } else if (!("serial" in navigator) && !("usb" in navigator)) {
+    showNotice("This browser does not support Web Serial or WebUSB. Open this page in Google Chrome, Edge, or Brave.");
+  }
+
+  // ===================== TRANSPORT 1: WEB SERIAL (Desktop Chrome/Edge/Brave) =====================
+  async function connectWebSerial() {
+    const port = await navigator.serial.requestPort();
+    await port.open({ baudRate: BAUD });
+    const encoder = new TextEncoder();
+    const decoder = new TextDecoder();
+    const writer = port.writable.getWriter();
+    const reader = port.readable.getReader();
+    let keepReading = true;
+
+    (async () => {
+      try {
+        while (keepReading) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (value) onDataChunk(decoder.decode(value, { stream: true }));
+        }
+      } catch (e) {
+        if (keepReading) log("Read error: " + e.message);
+      } finally {
+        reader.releaseLock();
+      }
+    })();
+
+    return {
+      type: "Web Serial",
+      async write(text) {
+        await writer.write(encoder.encode(text));
+      },
+      async close() {
+        keepReading = false;
+        try { await reader.cancel(); } catch {}
+        try { writer.releaseLock(); } catch {}
+        try { await port.close(); } catch {}
+      }
+    };
+  }
+
+  // ===================== TRANSPORT 2: WEBUSB CDC-ACM (Android Chrome USB-C OTG) =====================
+  async function connectWebUSB() {
+    // ESP32-S3 native USB CDC-ACM (VID 0x303A) + generic CDC devices
+    const device = await navigator.usb.requestDevice({
+      filters: [{ vendorId: 0x303A }, { classCode: 0x02 }]
+    });
+    await device.open();
+    if (device.configuration === null) await device.selectConfiguration(1);
+
+    // Find CDC Control (class 0x02) and CDC Data (class 0x0A) interfaces
+    let ctrlIf = null, dataIf = null, epIn = null, epOut = null;
+    for (const iface of device.configuration.interfaces) {
+      for (const alt of iface.alternates) {
+        if (alt.interfaceClass === 0x02 && ctrlIf === null) ctrlIf = iface.interfaceNumber;
+        if (alt.interfaceClass === 0x0A && dataIf === null) {
+          dataIf = iface.interfaceNumber;
+          for (const ep of alt.endpoints) {
+            if (ep.direction === "in" && ep.type === "bulk") epIn = ep.endpointNumber;
+            if (ep.direction === "out" && ep.type === "bulk") epOut = ep.endpointNumber;
+          }
+        }
+      }
+    }
+    if (dataIf === null || epIn === null || epOut === null) {
+      await device.close();
+      throw new Error("Could not find USB CDC-ACM bulk endpoints on device.");
+    }
+
+    if (ctrlIf !== null) {
+      try { await device.claimInterface(ctrlIf); } catch {}
+    }
+    await device.claimInterface(dataIf);
+
+    // CDC SET_LINE_CODING (921600, 8N1) + SET_CONTROL_LINE_STATE (DTR=1, RTS=1)
+    const lineCoding = new ArrayBuffer(7);
+    const view = new DataView(lineCoding);
+    view.setUint32(0, BAUD, true);
+    view.setUint8(4, 0); // 1 stop bit
+    view.setUint8(5, 0); // no parity
+    view.setUint8(6, 8); // 8 data bits
+    const idx = ctrlIf !== null ? ctrlIf : 0;
+    try {
+      await device.controlTransferOut({
+        requestType: "class", recipient: "interface", request: 0x20, value: 0, index: idx
+      }, lineCoding);
+      await device.controlTransferOut({
+        requestType: "class", recipient: "interface", request: 0x22, value: 0x03, index: idx
+      });
+    } catch (e) {
+      log("CDC control setup note: " + e.message);
+    }
+
+    const encoder = new TextEncoder();
+    const decoder = new TextDecoder();
+    let keepReading = true;
+
+    (async () => {
+      while (keepReading && device.opened) {
+        try {
+          const res = await device.transferIn(epIn, 4096);
+          if (res.status === "ok" && res.data && res.data.byteLength > 0) {
+            onDataChunk(decoder.decode(res.data, { stream: true }));
+          }
+        } catch (e) {
+          if (keepReading) log("USB read ended: " + e.message);
+          break;
+        }
+      }
+    })();
+
+    return {
+      type: "WebUSB (Android OTG)",
+      async write(text) {
+        const bytes = encoder.encode(text);
+        await device.transferOut(epOut, bytes);
+      },
+      async close() {
+        keepReading = false;
+        try {
+          await device.controlTransferOut({
+            requestType: "class", recipient: "interface", request: 0x22, value: 0x00, index: idx
+          });
+        } catch {}
+        try { await device.releaseInterface(dataIf); } catch {}
+        if (ctrlIf !== null) { try { await device.releaseInterface(ctrlIf); } catch {} }
+        try { await device.close(); } catch {}
+      }
+    };
+  }
+
+  // ===================== PROTOCOL HANDLER =====================
+  async function sendLine(line) {
+    if (!transport) return;
+    try {
+      await transport.write(line + "\n");
+    } catch (e) {
+      log("TX error: " + e.message);
+    }
+  }
+
+  function onDataChunk(text) {
+    rxBuffer += text;
+    let idx;
+    while ((idx = rxBuffer.indexOf("\n")) >= 0) {
+      const line = rxBuffer.slice(0, idx).trim();
+      rxBuffer = rxBuffer.slice(idx + 1);
+      if (line.length > 0) handleRxLine(line);
+    }
+  }
+
+  function handleRxLine(line) {
+    if (!line.startsWith("{")) {
+      // Ignore debug text lines (e.g., LIVE | ...) gracefully
+      if (!line.startsWith("LIVE |")) log("PROBE: " + line);
+      return;
+    }
+    let obj;
+    try {
+      obj = JSON.parse(line);
+    } catch (e) {
+      log("JSON parse error: " + e.message);
+      return;
+    }
+
+    if (obj.type === "begin") {
+      currentBegin = obj;
+      log(`RX begin: machine=${obj.machine} point=${obj.point}/${obj.points_total} scan_id=${obj.scan_id}`);
+    } else if (obj.type === "location") {
+      log(`RX location: ${obj.name} (scan_id=${obj.scan_id})`);
+      capturedScans.push({ begin: currentBegin, location: obj, receivedAt: new Date().toISOString() });
+      $("btnDownload").disabled = false;
+      updateDashboard(obj);
+    } else if (obj.type === "end") {
+      log(`RX end (scan_id=${obj.scan_id}) -> Sending ACK`);
+      sendLine(`ACK ${obj.scan_id}`);
+    } else if (obj.type === "reset") {
+      log(`RX reset (run_id=${obj.run_id})`);
+      for (let i = 1; i <= 4; i++) $("pt-" + i).classList.remove("done");
+    }
+  }
+
+  // ===================== BASE64 DECODER & PLOTTING =====================
+  function decodeInt16Base64(b64) {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Int16Array(bytes.buffer);
+  }
+
+  function drawMultiAxis(canvasId, int16Arr, axes, scale) {
+    const canvas = $(canvasId);
+    const ctx = canvas.getContext("2d");
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+
+    // Midline
+    ctx.strokeStyle = "#1e293b";
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2); ctx.stroke();
+
+    if (!int16Arr || int16Arr.length === 0) return;
+    const totalSamples = Math.floor(int16Arr.length / axes);
+    const step = Math.max(1, Math.floor(totalSamples / W));
+    const colors = ["#38bdf8", "#f59e0b", "#22c55e"];
+
+    // Find max abs value across all axes for auto-scaling
+    let maxAbs = 1e-6;
+    for (let i = 0; i < int16Arr.length; i += step * axes) {
+      for (let a = 0; a < axes; a++) {
+        const v = Math.abs(int16Arr[i + a] * scale);
+        if (v > maxAbs) maxAbs = v;
+      }
+    }
+
+    for (let a = 0; a < axes; a++) {
+      ctx.strokeStyle = colors[a % colors.length];
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      let first = true;
+      for (let s = 0; s < totalSamples; s += step) {
+        const x = (s / totalSamples) * W;
+        const val = int16Arr[s * axes + a] * scale;
+        const y = H / 2 - (val / maxAbs) * (H * 0.42);
+        if (first) { ctx.moveTo(x, y); first = false; }
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+  }
+
+  function fmt(v, digits = 2) {
+    return (v === null || v === undefined || Number.isNaN(v)) ? "--" : Number(v).toFixed(digits);
+  }
+
+  function updateDashboard(loc) {
+    if (loc.index >= 1 && loc.index <= 4) {
+      $("pt-" + loc.index).classList.add("done");
+    }
+    $("activePointLabel").textContent = `Point ${loc.index}: ${loc.name}`;
+
+    // Vibration
+    if (loc.vib_rms_g) {
+      $("mVibRms").textContent = `${fmt(loc.vib_rms_g[0], 3)} / ${fmt(loc.vib_rms_g[1], 3)} / ${fmt(loc.vib_rms_g[2], 3)}`;
+      $("mVibPeak").textContent = `Peak: ${fmt(loc.vib_peak_g?.[0], 2)}, ${fmt(loc.vib_peak_g?.[1], 2)}, ${fmt(loc.vib_peak_g?.[2], 2)} g | Overruns: ${loc.vib_overruns ?? 0}`;
+    }
+
+    // Mic
+    $("mMic").textContent = loc.mic_dbfs !== null ? `${fmt(loc.mic_dbfs, 1)} dBFS` : "--";
+
+    // Hall
+    if (loc.hall_mean_mT) {
+      $("mHallMean").textContent = `${fmt(loc.hall_mean_mT[0], 2)} / ${fmt(loc.hall_mean_mT[1], 2)} / ${fmt(loc.hall_mean_mT[2], 2)}`;
+      $("mHallRms").textContent = `RMS: ${fmt(loc.hall_rms_mT?.[0], 3)}, ${fmt(loc.hall_rms_mT?.[1], 3)}, ${fmt(loc.hall_rms_mT?.[2], 3)} mT`;
+    }
+
+    // Temp
+    $("mTemp").textContent = loc.ir_temp_c !== null ? `${fmt(loc.ir_temp_c, 1)} °C` : "OFF";
+    $("mAmb").textContent = loc.ambient_c !== null ? `Ambient: ${fmt(loc.ambient_c, 1)} °C` : "Ambient: OFF";
+
+    // Waveforms
+    if (loc.vib && loc.vib.data) {
+      const arr = decodeInt16Base64(loc.vib.data);
+      drawMultiAxis("canvasVib", arr, loc.vib.axes || 3, loc.vib.scale || 0.0039);
+      $("cVibInfo").textContent = `${loc.vib.n} samples @ ${loc.vib.fs} Hz`;
+    }
+    if (loc.mic && loc.mic.data) {
+      const arr = decodeInt16Base64(loc.mic.data);
+      drawMultiAxis("canvasMic", arr, 1, loc.mic.scale || (1 / 32768));
+      $("cMicInfo").textContent = `${loc.mic.n} samples @ ${loc.mic.fs} Hz`;
+    }
+    if (loc.hall && loc.hall.data) {
+      const arr = decodeInt16Base64(loc.hall.data);
+      drawMultiAxis("canvasHall", arr, loc.hall.axes || 3, loc.hall.scale || 0.098);
+      $("cHallInfo").textContent = `${loc.hall.n} samples @ ${loc.hall.fs} Hz`;
+    }
+  }
+
+  // ===================== BUTTON EVENTS =====================
+  $("btnConnect").addEventListener("click", async () => {
+    try {
+      // Prefer Web Serial on Desktop; automatically fall back to WebUSB on Android Chrome
+      if ("serial" in navigator) {
+        transport = await connectWebSerial();
+      } else if ("usb" in navigator) {
+        transport = await connectWebUSB();
+      } else {
+        throw new Error("Neither Web Serial nor WebUSB is supported in this browser.");
+      }
+
+      rxBuffer = "";
+      setConnectedUI(true, transport.type);
+      log(`Connected via ${transport.type}`);
+
+      // Start HELLO heartbeat (every 1.5 s) so ESP32-S3 shows CONNECTED
+      await sendLine("HELLO");
+      const mName = $("machineInput").value.trim();
+      if (mName) await sendLine("MACHINE " + mName);
+
+      helloTimer = setInterval(() => sendLine("HELLO"), 1500);
+    } catch (e) {
+      log("Connect failed: " + e.message);
+      setConnectedUI(false);
+    }
+  });
+
+  $("btnDisconnect").addEventListener("click", async () => {
+    if (helloTimer) { clearInterval(helloTimer); helloTimer = null; }
+    if (transport) {
+      await transport.close();
+      transport = null;
+    }
+    setConnectedUI(false);
+    log("Disconnected from probe.");
+  });
+
+  $("btnSetMachine").addEventListener("click", async () => {
+    const name = $("machineInput").value.trim();
+    if (!name) return;
+    await sendLine("MACHINE " + name);
+    for (let i = 1; i <= 4; i++) $("pt-" + i).classList.remove("done");
+    log("TX: MACHINE " + name);
+  });
+
+  $("btnDownload").addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify(capturedScans, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `factorypulse_${Date.now()}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  $("btnClearLog").addEventListener("click", () => { $("logBox").textContent = ""; });
+})();
+</script>
+</body>
+</html>
