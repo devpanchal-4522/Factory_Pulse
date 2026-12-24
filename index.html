@@ -55,6 +55,7 @@
   .btn-connect { background: var(--accent); color: #04131c; }
   .btn-disconnect { background: rgba(239,68,68,0.18); color: #fca5a5; border: 1px solid rgba(239,68,68,0.4); }
   .btn-secondary { background: #1e293b; color: var(--text); border: 1px solid var(--border); }
+  .btn-muted { background: rgba(245,158,11,0.18); color: #fcd34d; border: 1px solid rgba(245,158,11,0.45); }
   input[type="text"] {
     flex: 2; min-width: 160px; padding: 11px 12px; border-radius: 10px;
     border: 1px solid var(--border); background: #0d131f; color: var(--text); font-size: 0.95rem;
@@ -106,6 +107,7 @@
     <div class="row">
       <button id="btnConnect" class="btn-connect">Connect Probe</button>
       <button id="btnDisconnect" class="btn-disconnect" disabled>Disconnect</button>
+      <button id="btnMute" class="btn-secondary" disabled>🔊 Buzzer: ON</button>
     </div>
     <div class="row" style="margin-top: 10px;">
       <input id="machineInput" type="text" maxlength="23" placeholder="Machine name (e.g. Pump_01)" value="Motor_01" />
@@ -186,6 +188,7 @@
   let rxBuffer = "";
   let currentBegin = null;
   let capturedScans = [];
+  let isMuted = false;
 
   // UI Helpers
   function log(msg) {
@@ -193,6 +196,12 @@
     const box = $("logBox");
     box.textContent += `[${ts}] ${msg}\n`;
     box.scrollTop = box.scrollHeight;
+  }
+
+  function updateMuteUI() {
+    const btn = $("btnMute");
+    btn.textContent = isMuted ? "🔇 Buzzer: MUTED" : "🔊 Buzzer: ON";
+    btn.className = isMuted ? "btn-muted" : "btn-secondary";
   }
 
   function setConnectedUI(isConn, modeLabel = "") {
@@ -203,6 +212,7 @@
     $("btnConnect").disabled = isConn;
     $("btnDisconnect").disabled = !isConn;
     $("btnSetMachine").disabled = !isConn;
+    $("btnMute").disabled = !isConn;
   }
 
   function showNotice(msg) {
@@ -211,14 +221,13 @@
     el.style.display = "block";
   }
 
-  // Check browser capabilities on load
   if (!window.isSecureContext) {
     showNotice("Warning: USB/Serial requires HTTPS or localhost. On Android, host this file on GitHub Pages or a local HTTPS/localhost server.");
   } else if (!("serial" in navigator) && !("usb" in navigator)) {
     showNotice("This browser does not support Web Serial or WebUSB. Open this page in Google Chrome, Edge, or Brave.");
   }
 
-  // ===================== TRANSPORT 1: WEB SERIAL (Desktop Chrome/Edge/Brave) =====================
+  // ===================== TRANSPORT 1: WEB SERIAL =====================
   async function connectWebSerial() {
     const port = await navigator.serial.requestPort();
     await port.open({ baudRate: BAUD });
@@ -256,16 +265,14 @@
     };
   }
 
-  // ===================== TRANSPORT 2: WEBUSB CDC-ACM (Android Chrome USB-C OTG) =====================
+  // ===================== TRANSPORT 2: WEBUSB CDC-ACM (Android OTG) =====================
   async function connectWebUSB() {
-    // ESP32-S3 native USB CDC-ACM (VID 0x303A) + generic CDC devices
     const device = await navigator.usb.requestDevice({
       filters: [{ vendorId: 0x303A }, { classCode: 0x02 }]
     });
     await device.open();
     if (device.configuration === null) await device.selectConfiguration(1);
 
-    // Find CDC Control (class 0x02) and CDC Data (class 0x0A) interfaces
     let ctrlIf = null, dataIf = null, epIn = null, epOut = null;
     for (const iface of device.configuration.interfaces) {
       for (const alt of iface.alternates) {
@@ -289,13 +296,12 @@
     }
     await device.claimInterface(dataIf);
 
-    // CDC SET_LINE_CODING (921600, 8N1) + SET_CONTROL_LINE_STATE (DTR=1, RTS=1)
     const lineCoding = new ArrayBuffer(7);
     const view = new DataView(lineCoding);
     view.setUint32(0, BAUD, true);
-    view.setUint8(4, 0); // 1 stop bit
-    view.setUint8(5, 0); // no parity
-    view.setUint8(6, 8); // 8 data bits
+    view.setUint8(4, 0);
+    view.setUint8(5, 0);
+    view.setUint8(6, 8);
     const idx = ctrlIf !== null ? ctrlIf : 0;
     try {
       await device.controlTransferOut({
@@ -368,7 +374,6 @@
 
   function handleRxLine(line) {
     if (!line.startsWith("{")) {
-      // Ignore debug text lines (e.g., LIVE | ...) gracefully
       if (!line.startsWith("LIVE |")) log("PROBE: " + line);
       return;
     }
@@ -394,6 +399,10 @@
     } else if (obj.type === "reset") {
       log(`RX reset (run_id=${obj.run_id})`);
       for (let i = 1; i <= 4; i++) $("pt-" + i).classList.remove("done");
+    } else if (obj.type === "buzzer") {
+      isMuted = !!obj.muted;
+      updateMuteUI();
+      log(`Probe buzzer is now ${isMuted ? "MUTED" : "ON"}`);
     }
   }
 
@@ -411,7 +420,6 @@
     const W = canvas.width, H = canvas.height;
     ctx.clearRect(0, 0, W, H);
 
-    // Midline
     ctx.strokeStyle = "#1e293b";
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2); ctx.stroke();
@@ -421,7 +429,6 @@
     const step = Math.max(1, Math.floor(totalSamples / W));
     const colors = ["#38bdf8", "#f59e0b", "#22c55e"];
 
-    // Find max abs value across all axes for auto-scaling
     let maxAbs = 1e-6;
     for (let i = 0; i < int16Arr.length; i += step * axes) {
       for (let a = 0; a < axes; a++) {
@@ -456,26 +463,21 @@
     }
     $("activePointLabel").textContent = `Point ${loc.index}: ${loc.name}`;
 
-    // Vibration
     if (loc.vib_rms_g) {
       $("mVibRms").textContent = `${fmt(loc.vib_rms_g[0], 3)} / ${fmt(loc.vib_rms_g[1], 3)} / ${fmt(loc.vib_rms_g[2], 3)}`;
       $("mVibPeak").textContent = `Peak: ${fmt(loc.vib_peak_g?.[0], 2)}, ${fmt(loc.vib_peak_g?.[1], 2)}, ${fmt(loc.vib_peak_g?.[2], 2)} g | Overruns: ${loc.vib_overruns ?? 0}`;
     }
 
-    // Mic
     $("mMic").textContent = loc.mic_dbfs !== null ? `${fmt(loc.mic_dbfs, 1)} dBFS` : "--";
 
-    // Hall
     if (loc.hall_mean_mT) {
       $("mHallMean").textContent = `${fmt(loc.hall_mean_mT[0], 2)} / ${fmt(loc.hall_mean_mT[1], 2)} / ${fmt(loc.hall_mean_mT[2], 2)}`;
       $("mHallRms").textContent = `RMS: ${fmt(loc.hall_rms_mT?.[0], 3)}, ${fmt(loc.hall_rms_mT?.[1], 3)}, ${fmt(loc.hall_rms_mT?.[2], 3)} mT`;
     }
 
-    // Temp
     $("mTemp").textContent = loc.ir_temp_c !== null ? `${fmt(loc.ir_temp_c, 1)} °C` : "OFF";
     $("mAmb").textContent = loc.ambient_c !== null ? `Ambient: ${fmt(loc.ambient_c, 1)} °C` : "Ambient: OFF";
 
-    // Waveforms
     if (loc.vib && loc.vib.data) {
       const arr = decodeInt16Base64(loc.vib.data);
       drawMultiAxis("canvasVib", arr, loc.vib.axes || 3, loc.vib.scale || 0.0039);
@@ -496,7 +498,6 @@
   // ===================== BUTTON EVENTS =====================
   $("btnConnect").addEventListener("click", async () => {
     try {
-      // Prefer Web Serial on Desktop; automatically fall back to WebUSB on Android Chrome
       if ("serial" in navigator) {
         transport = await connectWebSerial();
       } else if ("usb" in navigator) {
@@ -509,7 +510,6 @@
       setConnectedUI(true, transport.type);
       log(`Connected via ${transport.type}`);
 
-      // Start HELLO heartbeat (every 1.5 s) so ESP32-S3 shows CONNECTED
       await sendLine("HELLO");
       const mName = $("machineInput").value.trim();
       if (mName) await sendLine("MACHINE " + mName);
@@ -524,11 +524,19 @@
   $("btnDisconnect").addEventListener("click", async () => {
     if (helloTimer) { clearInterval(helloTimer); helloTimer = null; }
     if (transport) {
+      await sendLine("DISCONNECT");
       await transport.close();
       transport = null;
     }
     setConnectedUI(false);
     log("Disconnected from probe.");
+  });
+
+  $("btnMute").addEventListener("click", async () => {
+    isMuted = !isMuted;
+    updateMuteUI();
+    await sendLine(isMuted ? "BUZZER 0" : "BUZZER 1");
+    log(`TX: ${isMuted ? "BUZZER 0 (Mute)" : "BUZZER 1 (Unmute)"}`);
   });
 
   $("btnSetMachine").addEventListener("click", async () => {
