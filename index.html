@@ -113,6 +113,14 @@
       <input id="machineInput" type="text" maxlength="23" placeholder="Machine name (e.g. Pump_01)" value="Motor_01" />
       <button id="btnSetMachine" class="btn-secondary" disabled>Set Machine</button>
     </div>
+    <div class="row" style="margin-top: 10px; align-items: center;">
+      <select id="transportSel" style="flex:1;min-width:150px;padding:10px;border-radius:10px;border:1px solid var(--border);background:#0d131f;color:var(--text);">
+        <option value="auto">USB method: Auto</option>
+        <option value="usb">WebUSB (Android phone)</option>
+        <option value="serial">Web Serial (laptop)</option>
+      </select>
+      <label style="flex:1;min-width:150px;font-size:0.8rem;color:var(--muted);"><input type="checkbox" id="showAll"> Show all USB devices</label>
+    </div>
   </div>
 
   <div class="card">
@@ -227,6 +235,25 @@
     showNotice("This browser does not support Web Serial or WebUSB. Open this page in Google Chrome, Edge, or Brave.");
   }
 
+  const isAndroid = /Android/i.test(navigator.userAgent);
+  log(`Secure page: ${window.isSecureContext ? "yes" : "NO"} | WebUSB: ${"usb" in navigator ? "yes" : "NO"} | ` +
+      `Web Serial: ${"serial" in navigator ? "yes" : "NO"} | Android: ${isAndroid ? "yes" : "no"}`);
+  if (window.top !== window.self) {
+    showNotice("This page is inside a frame/preview, so the browser blocks USB. Open it as its own page in Chrome.");
+  }
+
+  function explainError(e) {
+    const m = String((e && e.message) || e);
+    if (/permissions policy|disallowed/i.test(m))
+      return m + "  -> This page is inside a preview/frame. Open it as its own page in Chrome.";
+    if (/claim|access denied|busy|in use|Failed to open/i.test(m))
+      return m + "  -> Close the Arduino Serial Monitor and other USB apps, unplug and re-plug the probe, then retry.";
+    if (/No device selected|No port selected|not found/i.test(m))
+      return m + "  -> Nothing was chosen. If the list was empty: tick 'Show all USB devices', check the data cable and OTG, " +
+             "or choose the other USB method.";
+    return m;
+  }
+
   // ===================== TRANSPORT 1: WEB SERIAL =====================
   async function connectWebSerial() {
     const port = await navigator.serial.requestPort();
@@ -268,7 +295,7 @@
   // ===================== TRANSPORT 2: WEBUSB CDC-ACM (Android OTG) =====================
   async function connectWebUSB() {
     const device = await navigator.usb.requestDevice({
-      filters: [{ vendorId: 0x303A }, { classCode: 0x02 }]
+      filters: $("showAll").checked ? [] : [{ vendorId: 0x303A }, { classCode: 0x02 }]
     });
     await device.open();
     if (device.configuration === null) await device.selectConfiguration(1);
@@ -498,13 +525,14 @@
   // ===================== BUTTON EVENTS =====================
   $("btnConnect").addEventListener("click", async () => {
     try {
-      if ("serial" in navigator) {
-        transport = await connectWebSerial();
-      } else if ("usb" in navigator) {
-        transport = await connectWebUSB();
-      } else {
-        throw new Error("Neither Web Serial nor WebUSB is supported in this browser.");
-      }
+      // Android Chrome has navigator.serial but it lists no ports for a USB-OTG ESP32, so use WebUSB there.
+      const hasSerial = "serial" in navigator, hasUsb = "usb" in navigator;
+      let method = $("transportSel").value;
+      if (method === "auto") method = (isAndroid && hasUsb) ? "usb" : (hasSerial ? "serial" : "usb");
+      if (method === "usb" && !hasUsb) throw new Error("WebUSB is not available on this page (needs Chrome over https).");
+      if (method === "serial" && !hasSerial) throw new Error("Web Serial is not available in this browser.");
+      log("Using " + (method === "usb" ? "WebUSB" : "Web Serial"));
+      transport = method === "usb" ? await connectWebUSB() : await connectWebSerial();
 
       rxBuffer = "";
       setConnectedUI(true, transport.type);
@@ -516,7 +544,7 @@
 
       helloTimer = setInterval(() => sendLine("HELLO"), 1500);
     } catch (e) {
-      log("Connect failed: " + e.message);
+      log("Connect failed: " + explainError(e));
       setConnectedUI(false);
     }
   });
