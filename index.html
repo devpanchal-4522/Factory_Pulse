@@ -149,7 +149,7 @@
   <header>
     <div class="brand">
       <h1>FACTORY PULSE</h1>
-      <span id="transportInfo">Predictive Maintenance · On-Device FFT + K-Means</span>
+      <span id="transportInfo">Predictive Maintenance · On-Device FFT + K-Means + Agentic AI</span>
     </div>
     <div id="statusBadge" class="badge">DISCONNECTED</div>
   </header>
@@ -287,6 +287,40 @@
           Connect probe, capture a point, or load a saved healthy baseline to activate K-Means deviation scoring.
         </div>
         <div class="fault-list" id="faultList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4B. AGENTIC AI WORKFLOW (4 AGENTS + HUMAN APPROVAL) -->
+  <div class="card">
+    <h2>
+      4B. Agentic AI Maintenance Team (Prototype)
+      <span id="agentBadge" class="badge watch">IDLE</span>
+    </h2>
+    <p style="font-size:0.78rem;color:var(--muted);margin-bottom:10px;">
+      Runs the 4-agent pipeline locally on the latest scan (Fault Investigation → Schedule Sync → Action Planning → WhatsApp Draft) and waits for your approval.
+    </p>
+    <div class="row" style="margin-bottom:10px;">
+      <button id="btnRunAgents" class="btn-baseline" disabled>Run 4-Agent AI Workflow</button>
+      <button id="btnApproveSend" class="btn-ok" disabled>Approve &amp; Send WhatsApp</button>
+    </div>
+
+    <div id="agentOutputs" class="grid hidden" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
+      <div class="metric">
+        <div class="label" style="color:var(--accent);">1. Fault Investigation</div>
+        <div class="sub" id="ag1Out" style="margin-top:6px;color:var(--text);white-space:pre-line;">--</div>
+      </div>
+      <div class="metric">
+        <div class="label" style="color:var(--err);">2. Schedule Synchronization</div>
+        <div class="sub" id="ag2Out" style="margin-top:6px;color:var(--text);white-space:pre-line;">--</div>
+      </div>
+      <div class="metric">
+        <div class="label" style="color:var(--purple);">3. Action Planning</div>
+        <div class="sub" id="ag3Out" style="margin-top:6px;color:var(--text);white-space:pre-line;">--</div>
+      </div>
+      <div class="metric">
+        <div class="label" style="color:var(--ok);">4. Automated Execution (Draft)</div>
+        <div class="sub" id="ag4Out" style="margin-top:6px;color:var(--text);white-space:pre-line;">--</div>
       </div>
     </div>
   </div>
@@ -564,7 +598,7 @@
     const badge = $("statusBadge");
     badge.textContent = isConn ? "CONNECTED" : "DISCONNECTED";
     badge.className = isConn ? "badge connected" : "badge";
-    $("transportInfo").textContent = isConn ? `Connected via ${modeLabel} · On-Device FFT + K-Means` : "Predictive Maintenance · On-Device FFT + K-Means";
+    $("transportInfo").textContent = isConn ? `Connected via ${modeLabel} · On-Device FFT + K-Means + Agentic AI` : "Predictive Maintenance · On-Device FFT + K-Means + Agentic AI";
     $("btnConnect").disabled = isConn;
     $("btnDisconnect").disabled = !isConn;
     $("btnSetMachine").disabled = !isConn;
@@ -1071,6 +1105,7 @@
       receivedAt: new Date().toISOString()
     });
     $("btnDownload").disabled = false;
+    $("btnRunAgents").disabled = false;
     refreshBaselineUI();
 
     if (loc.index >= 1 && loc.index <= NUM_POINTS) {
@@ -1265,7 +1300,6 @@
       sendLine(`ACK ${obj.scan_id}`);
       log(`TX: ACK ${obj.scan_id}`);
     } else if (obj.type === "reset") {
-      // Only clear the temporary in-memory run; saved baselines in localStorage are kept intact
       currentRunPoints = {};
       for (let i = 1; i <= NUM_POINTS; i++) $("pt-" + i).classList.remove("done");
       refreshBaselineUI();
@@ -1434,6 +1468,122 @@
   });
 
   $("btnClearLog").addEventListener("click", () => { $("logBox").textContent = ""; });
+
+  // ===================== AGENTIC AI (4-AGENT LOCAL PROTOTYPE) =====================
+  const FACTORY_SCHEDULE = [
+    { machine: "ALL", day: "Today",    window: "18:00 - 19:00", reason: "Shift B handover break" },
+    { machine: "ALL", day: "Tomorrow", window: "13:00 - 14:00", reason: "Lunch downtime slot" },
+    { machine: "ALL", day: "Sunday",   window: "09:00 - 12:00", reason: "Planned weekly maintenance" }
+  ];
+
+  const SPARE_PARTS = {
+    "unbalance":   { part: "Balancing Weights / Fan Kit", qty: 5, timeHrs: 1.0 },
+    "misalign":    { part: "Coupling Spider / Shim Kit",  qty: 3, timeHrs: 1.5 },
+    "bearing":     { part: "6205-2RS Bearing + Grease",   qty: 4, timeHrs: 2.0 },
+    "electrical":  { part: "Terminal Lug / Contactor",    qty: 2, timeHrs: 1.0 },
+    "overheat":    { part: "Cooling Fan / Thermal Paste", qty: 3, timeHrs: 1.0 },
+    "default":     { part: "Standard Inspection Kit",     qty: 10, timeHrs: 0.5 }
+  };
+
+  let lastAgentDraft = "";
+
+  function agent1_Investigate(scan) {
+    const d = scan.diagnosis || {};
+    const status = d.status || "UNKNOWN";
+    const faults = (d.faults || []).map(f => f.title).join(", ") || "None";
+    let urgency = "Routine monitoring (no immediate stop needed).";
+    let estHrs = 0.5;
+    if (status === "CRITICAL") {
+      urgency = "HIGH — Stop machine or inspect immediately to prevent breakdown.";
+      estHrs = 2.0;
+    } else if (status === "WARNING") {
+      urgency = "MEDIUM — Schedule corrective maintenance within 24–48 hours.";
+      estHrs = 1.5;
+    } else if (status === "WATCH") {
+      urgency = "LOW — Monitor trend on next shift.";
+      estHrs = 0.5;
+    }
+    return { status, faults, urgency, estHrs, score: d.score };
+  }
+
+  function agent2_ScheduleSync(inv, machineName) {
+    let slot = FACTORY_SCHEDULE[2];
+    if (inv.status === "CRITICAL" || inv.status === "WARNING") {
+      slot = FACTORY_SCHEDULE[0];
+    } else if (inv.status === "WATCH") {
+      slot = FACTORY_SCHEDULE[1];
+    }
+    return {
+      slot,
+      summary: `${slot.day}, ${slot.window} (${slot.reason}) for ${machineName}.`
+    };
+  }
+
+  function agent3_ActionPlan(inv, sched) {
+    const fLow = inv.faults.toLowerCase();
+    let key = "default";
+    if (fLow.includes("unbalance")) key = "unbalance";
+    else if (fLow.includes("misalign") || fLow.includes("looseness")) key = "misalign";
+    else if (fLow.includes("bearing")) key = "bearing";
+    else if (fLow.includes("electrical") || fLow.includes("winding")) key = "electrical";
+    else if (fLow.includes("overheat") || fLow.includes("thermal")) key = "overheat";
+
+    const sp = SPARE_PARTS[key];
+    const stockMsg = sp.qty > 0 ? `In stock (${sp.qty} units)` : "OUT OF STOCK — order now";
+    return {
+      part: sp.part,
+      stockMsg,
+      plan: `1) Check ${sp.part} [${stockMsg}]\n2) Service during ${sched.slot.day} ${sched.slot.window} (~${sp.timeHrs} hr)\n3) Re-scan with FactoryPulse to verify health > 85%.`
+    };
+  }
+
+  function agent4_DraftAlert(machineName, pointName, inv, sched, plan) {
+    return (
+      `[FactoryPulse Alert]\n` +
+      `Machine: ${machineName} (${pointName})\n` +
+      `Status: ${inv.status} (Health: ${inv.score ?? "--"}%)\n` +
+      `Fault: ${inv.faults}\n` +
+      `Window: ${sched.slot.day} ${sched.slot.window}\n` +
+      `Part: ${plan.part} — ${plan.stockMsg}\n` +
+      `Action: Inspect & confirm maintenance slot.`
+    );
+  }
+
+  $("btnRunAgents").addEventListener("click", () => {
+    if (!capturedScans.length) return;
+    const latest = capturedScans[capturedScans.length - 1];
+    const machineName = currentMachine();
+    const pointName = latest.location_name || `Point ${latest.location_index}`;
+
+    const a1 = agent1_Investigate(latest);
+    const a2 = agent2_ScheduleSync(a1, machineName);
+    const a3 = agent3_ActionPlan(a1, a2);
+    const a4 = agent4_DraftAlert(machineName, pointName, a1, a2, a3);
+
+    lastAgentDraft = a4;
+
+    $("agentOutputs").classList.remove("hidden");
+    $("ag1Out").textContent = `Severity: ${a1.status} (${a1.score ?? "--"}%)\nFault: ${a1.faults}\n${a1.urgency}`;
+    $("ag2Out").textContent = a2.summary;
+    $("ag3Out").textContent = a3.plan;
+    $("ag4Out").textContent = a4;
+
+    const badge = $("agentBadge");
+    badge.textContent = "AWAITING APPROVAL";
+    badge.className = "badge warning";
+    $("btnApproveSend").disabled = false;
+    log(`Agentic AI completed 4-stage workflow for ${machineName} (${pointName})`);
+  });
+
+  $("btnApproveSend").addEventListener("click", () => {
+    if (!lastAgentDraft) return;
+    const waUrl = `https://wa.me/?text=${encodeURIComponent(lastAgentDraft)}`;
+    window.open(waUrl, "_blank");
+    const badge = $("agentBadge");
+    badge.textContent = "APPROVED & SENT";
+    badge.className = "badge healthy";
+    log("Approved alert -> opened WhatsApp draft.");
+  });
 
   // Init
   loadCustomTypes();
