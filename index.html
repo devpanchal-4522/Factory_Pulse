@@ -530,6 +530,26 @@
     el.style.display = "block";
   }
 
+  function downloadJsonFile(data, filename) {
+    const jsonText = JSON.stringify(
+      data,
+      (key, value) => (typeof value === "number" && !Number.isFinite(value) ? null : value),
+      2
+    );
+    const blob = new Blob([jsonText], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 1500);
+  }
+
   if (!window.isSecureContext) {
     showNotice("Warning: USB/Serial requires HTTPS or localhost. On Android, host this file on GitHub Pages.");
   } else if (!("serial" in navigator) && !("usb" in navigator)) {
@@ -953,143 +973,7 @@
     ctx.stroke();
   }
 
-  function drawMultiAxis(canvasId, int16Arr, axes, scale) {
-    const canvas = $(canvasId);
-    const ctx = canvas.getContext("2d");
-    const W = canvas.width, H = canvas.height;
-    ctx.clearRect(0, 0, W, H);
-    ctx.strokeStyle = "#1e293b";
-    ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2); ctx.stroke();
-    if (!int16Arr || int16Arr.length === 0) return;
-
-    const totalSamples = Math.floor(int16Arr.length / axes);
-    const step = Math.max(1, Math.floor(totalSamples / W));
-    const colors = ["#38bdf8", "#f59e0b", "#22c55e"];
-    let maxAbs = 1e-6;
-    for (let i = 0; i < int16Arr.length; i += step * axes) {
-      for (let a = 0; a < axes; a++) {
-        const v = Math.abs(int16Arr[i + a] * scale);
-        if (v > maxAbs) maxAbs = v;
-      }
-    }
-    for (let a = 0; a < axes; a++) {
-      ctx.strokeStyle = colors[a % colors.length];
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      let first = true;
-      for (let s = 0; s < totalSamples; s += step) {
-        const x = (s / totalSamples) * W;
-        const val = int16Arr[s * axes + a] * scale;
-        const y = H / 2 - (val / maxAbs) * (H * 0.42);
-        if (first) { ctx.moveTo(x, y); first = false; } else ctx.lineTo(x, y);
-      }
-      ctx.stroke();
-    }
-  }
-
-  // ===================== DASHBOARD RENDER =====================
-  function updateDashboard(loc) {
-    const feat = extractFeaturesAndSpectra(loc);
-    const diag = diagnosePoint(loc.index, feat);
-    const prof = getActiveProfile();
-    const label = prof.points[loc.index - 1] || loc.name;
-
-    currentRunPoints[loc.index] = {
-      name: label,
-      vector: feat.vector,
-      vib1x: feat.vib1x, vib2x: feat.vib2x, vibHF: feat.vibHF, vibKurtMax: feat.vibKurtMax,
-      micDbfs: feat.micDbfs, hall1xLine: feat.hall1xLine, hall2xLine: feat.hall2xLine,
-      irC: feat.irC, vibCompact: feat.vibCompact
-    };
-    capturedScans.push({
-      begin: currentBegin,
-      machine_type: $("machineType").value,
-      location_index: loc.index,
-      location_name: label,
-      features: { ...feat, spectra: undefined, raw: undefined },
-      diagnosis: diag,
-      receivedAt: new Date().toISOString()
-    });
-    $("btnDownload").disabled = false;
-    refreshBaselineUI();
-
-    if (loc.index >= 1 && loc.index <= 4) {
-      $("pt-" + loc.index).classList.add("done");
-    }
-    $("activePointLabel").textContent = `Point ${loc.index}: ${label}`;
-
-    const badge = $("diagBadge");
-    badge.textContent = diag.status;
-    badge.className = `badge ${diag.badgeClass}`;
-    $("healthScore").textContent = diag.score !== null ? diag.score : "--";
-    const ring = $("scoreRing");
-    ring.style.borderColor = diag.badgeClass === "healthy" ? "var(--ok)" :
-                             diag.badgeClass === "warning" ? "var(--warn)" :
-                             diag.badgeClass === "critical" ? "var(--err)" : "var(--accent)";
-    $("diagHeadline").textContent = diag.headline;
-    $("diagSub").textContent = diag.sub;
-
-    const fl = $("faultList");
-    fl.innerHTML = "";
-    diag.faults.forEach(f => {
-      const div = document.createElement("div");
-      div.className = `fault-item ${f.level === "ok" ? "ok" : f.level === "err" ? "err" : ""}`;
-      div.innerHTML = `<strong>${f.title}</strong><span>${f.detail}</span>`;
-      fl.appendChild(div);
-    });
-
-    $("mVibRms").textContent = feat.vibRmsTot !== null ? `${fmt(feat.vibRmsTot, 3)} g` : "--";
-    $("mVibKurt").textContent = `Kurt: ${fmt(feat.vibKurtMax, 2)} | Peak: ${fmt(feat.vibPeakMax, 2)} g`;
-    $("mVibFreq").textContent = feat.vibDomFreq !== null ? `${fmt(feat.vibDomFreq, 1)} Hz` : "--";
-    $("mVibHarm").textContent = `1X: ${fmt(feat.vib1x, 3)} | 2X: ${fmt(feat.vib2x, 3)} g`;
-    $("mMic").textContent = feat.micDbfs !== null ? `${fmt(feat.micDbfs, 1)} dBFS` : "--";
-    $("mMicFreq").textContent = feat.micDomFreq !== null ? `Peak: ${fmt(feat.micDomFreq, 0)} Hz` : "Peak: --";
-    $("mHallHarm").textContent = `${fmt(feat.hall1xLine, 2)} / ${fmt(feat.hall2xLine, 2)} mT`;
-    $("mHallRms").textContent = `RMS: ${fmt(feat.hallRmsTot, 3)} mT (${feat.fLine}/${feat.fLine * 2} Hz)`;
-    $("mTemp").textContent = feat.irC !== null ? `${fmt(feat.irC, 1)} °C` : "OFF";
-    if (prof.checkPhase && Array.isArray(feat.phaseC)) {
-      $("mPhaseTemp").textContent = `R/Y/B: ${feat.phaseC.map(v => fmt(v, 0)).join(" / ")} °C`;
-    } else {
-      $("mPhaseTemp").textContent = "Pointed object temp";
-    }
-    $("mKDist").textContent = diag.distance !== null ? diag.distance.toFixed(2) : "--";
-    $("mClusterInfo").textContent = diag.hasBaseline ? `Cluster: ${diag.status}` : "Save baseline first";
-
-    const bPt = baselines[currentMachine()]?.points?.[loc.index];
-    if (feat.spectra.vib) {
-      drawSpectrum("canvasVibFft", feat.spectra.vib, bPt?.vibCompact, [
-        { freq: feat.f1x, label: "1X", color: "#f59e0b" },
-        { freq: feat.f2x, label: "2X", color: "#ef4444" }
-      ], "#38bdf8");
-      $("cVibFftInfo").textContent = `Δf = ${feat.spectra.vib.df.toFixed(2)} Hz`;
-    }
-    if (feat.spectra.mic) {
-      drawSpectrum("canvasMicFft", feat.spectra.mic, null, [], "#22c55e");
-      $("cMicFftInfo").textContent = `Welch 2048-pt · Δf = ${feat.spectra.mic.df.toFixed(1)} Hz`;
-    }
-    if (feat.spectra.hall) {
-      drawSpectrum("canvasHallFft", feat.spectra.hall, null, [
-        { freq: feat.fLine, label: `${feat.fLine}`, color: "#f59e0b" },
-        { freq: feat.fLine * 2, label: `${feat.fLine * 2}`, color: "#ef4444" }
-      ], "#a78bfa");
-      $("cHallFftInfo").textContent = `Δf = ${feat.spectra.hall.df.toFixed(2)} Hz`;
-    }
-
-    if (feat.raw.vib) {
-      drawMultiAxis("canvasVib", feat.raw.vib.arr, feat.raw.vib.axes, feat.raw.vib.scale);
-      $("cVibInfo").textContent = `${feat.raw.vib.n} samples @ ${feat.raw.vib.fs} Hz`;
-    }
-    if (feat.raw.mic) {
-      drawMultiAxis("canvasMic", feat.raw.mic.arr, 1, feat.raw.mic.scale);
-      $("cMicInfo").textContent = `${feat.raw.mic.n} samples @ ${feat.raw.mic.fs} Hz`;
-    }
-    if (feat.raw.hall) {
-      drawMultiAxis("canvasHall", feat.raw.hall.arr, feat.raw.hall.axes, feat.raw.hall.scale);
-      $("cHallInfo").textContent = `${feat.raw.hall.n} samples @ ${feat.raw.hall.fs} Hz`;
-    }
-  }
-
+ 
   // ===================== TRANSPORTS =====================
   async function connectWebSerial() {
     const port = await navigator.serial.requestPort();
@@ -1295,12 +1179,10 @@
   });
 
   $("btnExportBaseline").addEventListener("click", () => {
-    const blob = new Blob([JSON.stringify(baselines, null, 2)], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `factorypulse_baselines_${Date.now()}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+    const ts = new Date().toISOString().replace(/[:.]/g, "-");
+    const filename = `factorypulse_baselines_${ts}.json`;
+    downloadJsonFile(baselines, filename);
+    log(`Exported baselines as ${filename}`);
   });
 
   $("btnImportBaseline").addEventListener("click", () => $("importFile").click());
@@ -1364,12 +1246,14 @@
   });
 
   $("btnDownload").addEventListener("click", () => {
-    const blob = new Blob([JSON.stringify(capturedScans, null, 2)], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `factorypulse_diag_${Date.now()}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+    if (!capturedScans.length) {
+      log("No scans to download yet.");
+      return;
+    }
+    const ts = new Date().toISOString().replace(/[:.]/g, "-");
+    const filename = `factorypulse_diag_${ts}.json`;
+    downloadJsonFile(capturedScans, filename);
+    log(`Downloaded ${capturedScans.length} scan(s) as ${filename}`);
   });
 
   $("btnClearLog").addEventListener("click", () => { $("logBox").textContent = ""; });
