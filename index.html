@@ -69,7 +69,7 @@
   .btn-ok { background: rgba(34,197,94,0.2); color: #bbf7d0; border: 1px solid rgba(34,197,94,0.5); }
   .btn-muted { background: rgba(245,158,11,0.18); color: #fcd34d; border: 1px solid rgba(245,158,11,0.45); }
 
-  input[type="text"], input[type="number"], select {
+  input[type="text"], input[type="number"], input[type="password"], select {
     width: 100%; padding: 10px 11px; border-radius: 10px;
     border: 1px solid var(--border); background: var(--card-2); color: var(--text); font-size: 0.9rem;
   }
@@ -291,15 +291,24 @@
     </div>
   </div>
 
-  <!-- 4B. AGENTIC AI WORKFLOW (4 AGENTS + HUMAN APPROVAL) -->
+  <!-- 4B. AGENTIC AI WORKFLOW (LIVE LLM + OFFLINE FALLBACK) -->
   <div class="card">
     <h2>
       4B. Agentic AI Maintenance Team (Prototype)
       <span id="agentBadge" class="badge watch">IDLE</span>
     </h2>
     <p style="font-size:0.78rem;color:var(--muted);margin-bottom:10px;">
-      Runs the 4-agent pipeline locally on the latest scan (Fault Investigation → Schedule Sync → Action Planning → WhatsApp Draft) and waits for your approval.
+      Add a Gemini API key to run live LLM reasoning across all 4 stages (with JSON verification + auto-retry). Leave blank to use offline fallback rules.
     </p>
+
+    <div class="row" style="margin-bottom:10px;">
+      <div class="field" style="flex:2;min-width:180px;">
+        <label>Gemini API Key (saved locally in browser)</label>
+        <input id="geminiKeyInput" type="password" placeholder="AIza... (optional for offline mode)" />
+      </div>
+      <button id="btnSaveApiKey" class="btn-secondary" style="margin-top:16px;flex:0.7;">Save Key</button>
+    </div>
+
     <div class="row" style="margin-bottom:10px;">
       <button id="btnRunAgents" class="btn-baseline" disabled>Run 4-Agent AI Workflow</button>
       <button id="btnApproveSend" class="btn-ok" disabled>Approve &amp; Send WhatsApp</button>
@@ -426,10 +435,14 @@
 
 <script>
 (() => {
+  // === CHANGE THIS ONE LINE TO SWITCH THE AI REASONING MODEL ===
+  const GEMINI_MODEL = "gemini-2.5-flash";
+
   const BAUD = 921600;
   const NUM_POINTS = 3;
   const BASELINE_STORAGE_KEY = "factorypulse_baselines_v2";
   const CUSTOM_TYPES_KEY = "factorypulse_custom_types_v1";
+  const GEMINI_KEY_STORAGE = "factorypulse_gemini_key";
   const $ = id => document.getElementById(id);
 
   // ===================== MACHINE PROFILES (3-POINT) =====================
@@ -1469,7 +1482,7 @@
 
   $("btnClearLog").addEventListener("click", () => { $("logBox").textContent = ""; });
 
-  // ===================== AGENTIC AI (4-AGENT LOCAL PROTOTYPE) =====================
+  // ===================== AGENTIC AI (LIVE LLM + OFFLINE FALLBACK) =====================
   const FACTORY_SCHEDULE = [
     { machine: "ALL", day: "Today",    window: "18:00 - 19:00", reason: "Shift B handover break" },
     { machine: "ALL", day: "Tomorrow", window: "13:00 - 14:00", reason: "Lunch downtime slot" },
@@ -1486,6 +1499,18 @@
   };
 
   let lastAgentDraft = "";
+  $("geminiKeyInput").value = localStorage.getItem(GEMINI_KEY_STORAGE) || "";
+
+  $("btnSaveApiKey").addEventListener("click", () => {
+    const k = $("geminiKeyInput").value.trim();
+    if (k) {
+      localStorage.setItem(GEMINI_KEY_STORAGE, k);
+      log("Saved Gemini API key locally in browser.");
+    } else {
+      localStorage.removeItem(GEMINI_KEY_STORAGE);
+      log("Cleared Gemini API key (offline fallback active).");
+    }
+  });
 
   function agent1_Investigate(scan) {
     const d = scan.diagnosis || {};
@@ -1549,30 +1574,110 @@
     );
   }
 
-  $("btnRunAgents").addEventListener("click", () => {
+  async function callGeminiAgentPipeline(scan, machineName, pointName, apiKey) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const prompt = `You are FactoryPulse's 4-stage industrial predictive maintenance Agentic AI.
+Analyze this scan JSON and use the provided schedule and spare-parts inventory to produce a verified maintenance plan.
+
+Machine: ${machineName} (${pointName})
+Diagnosis: ${JSON.stringify(scan.diagnosis || {})}
+Key Features: ${JSON.stringify({
+      vibRms: scan.features?.vibRmsTot,
+      vib1x: scan.features?.vib1x,
+      vib2x: scan.features?.vib2x,
+      vibKurt: scan.features?.vibKurtMax,
+      micDbfs: scan.features?.micDbfs,
+      irTempC: scan.features?.irC
+    })}
+Available Production Downtime Schedule: ${JSON.stringify(FACTORY_SCHEDULE)}
+Available Spare Parts Inventory: ${JSON.stringify(SPARE_PARTS)}
+
+Respond strictly as a JSON object with these 4 string keys:
+- "investigation": Severity assessment, likely root cause(s), and urgency.
+- "schedule": Exact best downtime window chosen from the schedule and why.
+- "action_plan": Numbered 3-step repair checklist referencing exact spare-part stock.
+- "whatsapp_draft": Concise, ready-to-send WhatsApp alert under 6 lines.`;
+
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseMimeType: "application/json",
+          temperature: 0.2
+        }
+      })
+    });
+
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    const parsed = JSON.parse(rawText);
+
+    const required = ["investigation", "schedule", "action_plan", "whatsapp_draft"];
+    for (const k of required) {
+      if (!parsed[k] || typeof parsed[k] !== "string") {
+        throw new Error(`Missing field: ${k}`);
+      }
+    }
+    return parsed;
+  }
+
+  $("btnRunAgents").addEventListener("click", async () => {
     if (!capturedScans.length) return;
     const latest = capturedScans[capturedScans.length - 1];
     const machineName = currentMachine();
     const pointName = latest.location_name || `Point ${latest.location_index}`;
-
-    const a1 = agent1_Investigate(latest);
-    const a2 = agent2_ScheduleSync(a1, machineName);
-    const a3 = agent3_ActionPlan(a1, a2);
-    const a4 = agent4_DraftAlert(machineName, pointName, a1, a2, a3);
-
-    lastAgentDraft = a4;
-
-    $("agentOutputs").classList.remove("hidden");
-    $("ag1Out").textContent = `Severity: ${a1.status} (${a1.score ?? "--"}%)\nFault: ${a1.faults}\n${a1.urgency}`;
-    $("ag2Out").textContent = a2.summary;
-    $("ag3Out").textContent = a3.plan;
-    $("ag4Out").textContent = a4;
-
+    const apiKey = $("geminiKeyInput").value.trim();
     const badge = $("agentBadge");
-    badge.textContent = "AWAITING APPROVAL";
+
+    $("btnRunAgents").disabled = true;
+    badge.textContent = apiKey ? `REASONING (${GEMINI_MODEL})...` : "RUNNING (OFFLINE)...";
+    badge.className = "badge watch";
+
+    let usedMode = "OFFLINE FALLBACK";
+    let out1, out2, out3, out4;
+
+    if (apiKey) {
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        try {
+          log(`Agentic AI: calling ${GEMINI_MODEL} (attempt ${attempt}/2)...`);
+          const ai = await callGeminiAgentPipeline(latest, machineName, pointName, apiKey);
+          out1 = ai.investigation;
+          out2 = ai.schedule;
+          out3 = ai.action_plan;
+          out4 = ai.whatsapp_draft;
+          usedMode = `LIVE LLM: ${GEMINI_MODEL}`;
+          break;
+        } catch (err) {
+          log(`LLM attempt ${attempt} failed: ${err.message}`);
+        }
+      }
+    }
+
+    if (!usedMode.startsWith("LIVE LLM")) {
+      const a1 = agent1_Investigate(latest);
+      const a2 = agent2_ScheduleSync(a1, machineName);
+      const a3 = agent3_ActionPlan(a1, a2);
+      out1 = `Severity: ${a1.status} (${a1.score ?? "--"}%)\nFault: ${a1.faults}\n${a1.urgency}`;
+      out2 = a2.summary;
+      out3 = a3.plan;
+      out4 = agent4_DraftAlert(machineName, pointName, a1, a2, a3);
+    }
+
+    lastAgentDraft = out4;
+    $("agentOutputs").classList.remove("hidden");
+    $("ag1Out").textContent = out1;
+    $("ag2Out").textContent = out2;
+    $("ag3Out").textContent = out3;
+    $("ag4Out").textContent = out4;
+
+    badge.textContent = `AWAITING APPROVAL (${usedMode})`;
     badge.className = "badge warning";
     $("btnApproveSend").disabled = false;
-    log(`Agentic AI completed 4-stage workflow for ${machineName} (${pointName})`);
+    $("btnRunAgents").disabled = false;
+    log(`Agentic AI finished via ${usedMode} for ${machineName} (${pointName})`);
   });
 
   $("btnApproveSend").addEventListener("click", () => {
