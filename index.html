@@ -51,7 +51,7 @@
   }
   .card h2 {
     font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.7px;
-    color: var(--muted); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;
+    color: var(--muted); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
   }
   .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
   .field { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 120px; }
@@ -73,10 +73,10 @@
     width: 100%; padding: 10px 11px; border-radius: 10px;
     border: 1px solid var(--border); background: var(--card-2); color: var(--text); font-size: 0.9rem;
   }
-  .points { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .points { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   .pt {
-    text-align: center; padding: 9px 4px; border-radius: 10px;
-    background: var(--card-2); border: 1px solid var(--border); font-size: 0.72rem; color: var(--muted);
+    text-align: center; padding: 10px 6px; border-radius: 10px;
+    background: var(--card-2); border: 1px solid var(--border); font-size: 0.75rem; color: var(--muted);
   }
   .pt.done { border-color: var(--ok); color: var(--ok); background: rgba(34,197,94,0.1); font-weight: 700; }
 
@@ -141,7 +141,6 @@
   .hidden { display: none !important; }
   @media (max-width: 560px) {
     .health-banner { grid-template-columns: 1fr; text-align: center; }
-    .points { grid-template-columns: repeat(2, 1fr); }
   }
 </style>
 </head>
@@ -165,9 +164,20 @@
       <button id="btnDisconnect" class="btn-disconnect" disabled>Disconnect</button>
       <button id="btnMute" class="btn-secondary" disabled>🔊 Buzzer: ON</button>
     </div>
+
+    <div class="row" style="margin-top: 10px;">
+      <div class="field" style="flex: 2; min-width: 180px;">
+        <label>Load Saved Machine</label>
+        <select id="savedMachinesSel">
+          <option value="">-- Select saved machine --</option>
+        </select>
+      </div>
+      <button id="btnLoadMachine" class="btn-secondary" style="margin-top: 16px; flex: 0.8;" disabled>Load Baseline</button>
+    </div>
+
     <div class="row" style="margin-top: 10px;">
       <div class="field" style="flex: 1.5; min-width: 140px;">
-        <label>Machine Name</label>
+        <label>Machine Name / ID</label>
         <input id="machineInput" type="text" maxlength="23" placeholder="e.g. Motor_01" value="Motor_01" />
       </div>
       <div class="field" style="flex: 1.5; min-width: 150px;">
@@ -210,15 +220,8 @@
         <label>Point 3</label>
         <input id="ctP3" type="text" maxlength="15" value="POINT 3" />
       </div>
-      <div class="field" style="min-width:110px;">
-        <label>Point 4</label>
-        <input id="ctP4" type="text" maxlength="15" value="POINT 4" />
-      </div>
       <label style="font-size:0.78rem;color:var(--muted);display:flex;align-items:center;gap:6px;">
         <input id="ctElec" type="checkbox" /> Flux/Elec
-      </label>
-      <label style="font-size:0.78rem;color:var(--muted);display:flex;align-items:center;gap:6px;">
-        <input id="ctPhase" type="checkbox" /> R-Y-B Phase
       </label>
       <button id="btnSaveCustomType" class="btn-ok" style="flex:0 0 auto;min-width:130px;">Save Type</button>
     </div>
@@ -243,7 +246,7 @@
     </h2>
     <p style="font-size:0.78rem;color:var(--muted);margin-bottom:10px;">
       Step 1: Press <strong>CAL twice</strong> on the probe (still, away from motor) for sensor noise floor.
-      Step 2: Record a healthy running scan below and save it as this machine's K-Means reference.
+      Step 2: Record a healthy 3-point scan and click save—it stays in memory even after a probe RESET.
     </p>
     <div class="row">
       <button id="btnSaveBaseline" class="btn-baseline" disabled>Save Current Run as Healthy Baseline</button>
@@ -254,7 +257,7 @@
     </div>
   </div>
 
-  <!-- 3. MEASUREMENT POINTS -->
+  <!-- 3. MEASUREMENT POINTS (3-POINT SCAN) -->
   <div class="card">
     <h2>
       3. Measurement Points (Press START on Probe)
@@ -263,8 +266,7 @@
     <div class="points">
       <div class="pt" id="pt-1">1. MOTOR DE</div>
       <div class="pt" id="pt-2">2. DRIVEN DE</div>
-      <div class="pt" id="pt-3">3. TERM. BOX</div>
-      <div class="pt" id="pt-4">4. MOTOR NDE</div>
+      <div class="pt" id="pt-3">3. MOTOR NDE</div>
     </div>
   </div>
 
@@ -282,7 +284,7 @@
       <div>
         <div style="font-size:0.95rem;font-weight:700;" id="diagHeadline">No scan analyzed yet</div>
         <div style="font-size:0.78rem;color:var(--muted);margin-top:2px;" id="diagSub">
-          Connect probe, capture a point, or save a healthy baseline to activate K-Means deviation scoring.
+          Connect probe, capture a point, or load a saved healthy baseline to activate K-Means deviation scoring.
         </div>
         <div class="fault-list" id="faultList"></div>
       </div>
@@ -316,7 +318,7 @@
       <div class="metric">
         <div class="label">Object Temp (IR)</div>
         <div class="val" id="mTemp">--</div>
-        <div class="sub" id="mPhaseTemp">Pointed object temp</div>
+        <div class="sub">Pointed surface temp</div>
       </div>
       <div class="metric">
         <div class="label">K-Means Distance</div>
@@ -391,41 +393,37 @@
 <script>
 (() => {
   const BAUD = 921600;
+  const NUM_POINTS = 3;
   const BASELINE_STORAGE_KEY = "factorypulse_baselines_v2";
   const CUSTOM_TYPES_KEY = "factorypulse_custom_types_v1";
   const $ = id => document.getElementById(id);
 
-  // ===================== MACHINE PROFILES =====================
+  // ===================== MACHINE PROFILES (3-POINT) =====================
   const MACHINE_PROFILES = {
     motor: {
       label: "Induction Motor",
-      points: ["MOTOR DE", "DRIVEN DE", "TERM. BOX", "MOTOR NDE"],
-      checkElectrical: true,
-      checkPhase: true
+      points: ["MOTOR DE", "DRIVEN DE", "MOTOR NDE"],
+      checkElectrical: true
     },
     pump: {
       label: "Centrifugal Pump",
-      points: ["PUMP DE", "SEAL HSG", "DISCHARGE", "MOTOR DE"],
-      checkElectrical: false,
-      checkPhase: false
+      points: ["PUMP DE", "SEAL HSG", "MOTOR DE"],
+      checkElectrical: false
     },
     gearbox: {
       label: "Gearbox / Bearing",
-      points: ["INPUT BRG", "GEAR MESH", "OUTPUT BRG", "HOUSING"],
-      checkElectrical: false,
-      checkPhase: false
+      points: ["INPUT BRG", "GEAR MESH", "OUTPUT BRG"],
+      checkElectrical: false
     },
     compressor: {
       label: "Compressor",
-      points: ["HEAD TEMP", "CRANKCASE", "MOTOR DE", "DISCHARGE"],
-      checkElectrical: true,
-      checkPhase: false
+      points: ["HEAD TEMP", "CRANKCASE", "MOTOR DE"],
+      checkElectrical: true
     },
     generic: {
       label: "Generic Rotating",
-      points: ["POINT 1", "POINT 2", "POINT 3", "POINT 4"],
-      checkElectrical: false,
-      checkPhase: false
+      points: ["POINT 1", "POINT 2", "POINT 3"],
+      checkElectrical: false
     }
   };
 
@@ -436,7 +434,7 @@
 
   function applyProfilePointsToUI() {
     const prof = getActiveProfile();
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < NUM_POINTS; i++) {
       const el = $("pt-" + (i + 1));
       if (el) el.textContent = `${i + 1}. ${prof.points[i]}`;
     }
@@ -476,18 +474,37 @@
   }
   function saveBaselinesToStorage() {
     localStorage.setItem(BASELINE_STORAGE_KEY, JSON.stringify(baselines));
+    refreshSavedMachinesDropdown();
     refreshBaselineUI();
   }
   function currentMachine() {
     return $("machineInput").value.trim() || "Motor_01";
   }
+
+  function refreshSavedMachinesDropdown() {
+    const sel = $("savedMachinesSel");
+    const prev = sel.value;
+    const names = Object.keys(baselines).sort((a, b) => a.localeCompare(b));
+    sel.innerHTML = '<option value="">-- Select saved machine --</option>';
+    for (const name of names) {
+      const b = baselines[name];
+      const cnt = b && b.points ? Object.keys(b.points).length : 0;
+      const opt = document.createElement("option");
+      opt.value = name;
+      opt.textContent = `${name} (${cnt}/${NUM_POINTS} pts · ${b.rpm || 1440} RPM)`;
+      sel.appendChild(opt);
+    }
+    if (prev && baselines[prev]) sel.value = prev;
+    $("btnLoadMachine").disabled = !sel.value;
+  }
+
   function refreshBaselineUI() {
     const m = currentMachine();
     const b = baselines[m];
     const pill = $("baselineBadge");
     if (b && b.points && Object.keys(b.points).length > 0) {
       const cnt = Object.keys(b.points).length;
-      pill.textContent = `BASELINE OK (${cnt}/4 PTS · ${b.rpm} RPM)`;
+      pill.textContent = `BASELINE OK (${cnt}/${NUM_POINTS} PTS · ${b.rpm} RPM)`;
       pill.className = "baseline-pill";
       $("btnDeleteBaseline").disabled = false;
     } else {
@@ -497,6 +514,35 @@
     }
     $("btnExportBaseline").disabled = Object.keys(baselines).length === 0;
     $("btnSaveBaseline").disabled = Object.keys(currentRunPoints).length === 0;
+  }
+
+  function loadSavedMachine(name) {
+    const b = baselines[name];
+    if (!b) return;
+    $("machineInput").value = b.machine || name;
+    if (b.machineType && MACHINE_PROFILES[b.machineType]) {
+      $("machineType").value = b.machineType;
+      applyProfilePointsToUI();
+    }
+    if (b.rpm) $("rpmInput").value = b.rpm;
+    if (b.lineFreq) $("lineFreqInput").value = b.lineFreq;
+
+    currentRunPoints = {};
+    for (let i = 1; i <= NUM_POINTS; i++) $("pt-" + i).classList.remove("done");
+    refreshBaselineUI();
+
+    const cnt = b.points ? Object.keys(b.points).length : 0;
+    const badge = $("diagBadge");
+    badge.textContent = "BASELINE LOADED";
+    badge.className = "badge healthy";
+    $("healthScore").textContent = "--";
+    $("scoreRing").style.borderColor = "var(--ok)";
+    $("diagHeadline").textContent = `Loaded healthy baseline for ${name}`;
+    $("diagSub").textContent = `${cnt}/${NUM_POINTS} reference points ready (${b.rpm || 1440} RPM · ${b.lineFreq || 50} Hz). Press START on the probe to run K-Means checks.`;
+    $("faultList").innerHTML = "";
+    log(`Loaded saved baseline for ${name} (${cnt} point(s))`);
+
+    if (transport) syncMachineToProbe();
   }
 
   // ===================== UI HELPERS =====================
@@ -693,7 +739,7 @@
       vibDomFreq: null, vibDomAmp: null, vib1x: 0, vib2x: 0, vib3x: 0, vibHF: 0,
       micDbfs: loc.mic_dbfs ?? null, micDomFreq: null, micHF: 0,
       hallRmsTot: null, hall1xLine: 0, hall2xLine: 0,
-      irC: loc.ir_temp_c ?? null, phaseC: loc.phase_temp_c_ryb ?? null, phaseDelta: 0,
+      irC: loc.ir_temp_c ?? null,
       spectra: {}, raw: {}
     };
 
@@ -765,11 +811,6 @@
       out.hall1xLine = peakInBand(spec, fLine - 3, fLine + 3).amp;
       out.hall2xLine = peakInBand(spec, fLine * 2 - 4, fLine * 2 + 4).amp;
       if (loc.hall_rms_mT) out.hallRmsTot = Math.hypot(loc.hall_rms_mT[0] || 0, loc.hall_rms_mT[1] || 0, loc.hall_rms_mT[2] || 0);
-    }
-
-    if (Array.isArray(out.phaseC)) {
-      const valid = out.phaseC.filter(v => v !== null && !Number.isNaN(v));
-      if (valid.length >= 2) out.phaseDelta = Math.max(...valid) - Math.min(...valid);
     }
 
     out.vector = [
@@ -876,13 +917,11 @@
         level: (rFlux50 > 3.0 || rFlux100 > 3.0) ? "err" : "warn"
       });
     }
-    if (dTemp > 12 || (prof.checkPhase && pointIdx === 3 && feat.phaseDelta > 10)) {
+    if (dTemp > 12) {
       faults.push({
-        title: (prof.checkPhase && feat.phaseDelta > 10) ? "Phase Temperature Imbalance (R-Y-B)" : "Overheating / Thermal Rise",
-        detail: (prof.checkPhase && feat.phaseDelta > 10)
-          ? `R-Y-B terminal spread is ${feat.phaseDelta.toFixed(1)} °C.`
-          : `Object temp is +${dTemp.toFixed(1)} °C above healthy baseline (${fmt(feat.irC, 1)} °C).`,
-        level: (dTemp > 22 || (prof.checkPhase && feat.phaseDelta > 18)) ? "err" : "warn"
+        title: "Overheating / Thermal Rise",
+        detail: `Object temp is +${dTemp.toFixed(1)} °C above healthy baseline (${fmt(feat.irC, 1)} °C).`,
+        level: dTemp > 22 ? "err" : "warn"
       });
     }
     if (faults.length === 0) {
@@ -1034,7 +1073,7 @@
     $("btnDownload").disabled = false;
     refreshBaselineUI();
 
-    if (loc.index >= 1 && loc.index <= 4) {
+    if (loc.index >= 1 && loc.index <= NUM_POINTS) {
       $("pt-" + loc.index).classList.add("done");
     }
     $("activePointLabel").textContent = `Point ${loc.index}: ${label}`;
@@ -1068,11 +1107,6 @@
     $("mHallHarm").textContent = `${fmt(feat.hall1xLine, 2)} / ${fmt(feat.hall2xLine, 2)} mT`;
     $("mHallRms").textContent = `RMS: ${fmt(feat.hallRmsTot, 3)} mT (${feat.fLine}/${feat.fLine * 2} Hz)`;
     $("mTemp").textContent = feat.irC !== null ? `${fmt(feat.irC, 1)} °C` : "OFF";
-    if (prof.checkPhase && Array.isArray(feat.phaseC)) {
-      $("mPhaseTemp").textContent = `R/Y/B: ${feat.phaseC.map(v => fmt(v, 0)).join(" / ")} °C`;
-    } else {
-      $("mPhaseTemp").textContent = "Pointed object temp";
-    }
     $("mKDist").textContent = diag.distance !== null ? diag.distance.toFixed(2) : "--";
     $("mClusterInfo").textContent = diag.hasBaseline ? `Cluster: ${diag.status}` : "Save baseline first";
 
@@ -1231,10 +1265,11 @@
       sendLine(`ACK ${obj.scan_id}`);
       log(`TX: ACK ${obj.scan_id}`);
     } else if (obj.type === "reset") {
+      // Only clear the temporary in-memory run; saved baselines in localStorage are kept intact
       currentRunPoints = {};
-      for (let i = 1; i <= 4; i++) $("pt-" + i).classList.remove("done");
+      for (let i = 1; i <= NUM_POINTS; i++) $("pt-" + i).classList.remove("done");
       refreshBaselineUI();
-      log(`RX reset (run_id=${obj.run_id})`);
+      log(`RX reset (run_id=${obj.run_id}) — saved baselines kept in storage`);
     } else if (obj.type === "buzzer") {
       isMuted = !!obj.muted;
       updateMuteUI();
@@ -1249,6 +1284,14 @@
   $("tabRaw").addEventListener("click", () => {
     $("tabRaw").classList.add("active"); $("tabFft").classList.remove("active");
     $("panelRaw").classList.remove("hidden"); $("panelFft").classList.add("hidden");
+  });
+
+  $("savedMachinesSel").addEventListener("change", () => {
+    $("btnLoadMachine").disabled = !$("savedMachinesSel").value;
+  });
+  $("btnLoadMachine").addEventListener("click", () => {
+    const name = $("savedMachinesSel").value;
+    if (name) loadSavedMachine(name);
   });
 
   $("machineInput").addEventListener("input", refreshBaselineUI);
@@ -1271,11 +1314,9 @@
       points: [
         ($("ctP1").value.trim() || "POINT 1").toUpperCase().slice(0, 15),
         ($("ctP2").value.trim() || "POINT 2").toUpperCase().slice(0, 15),
-        ($("ctP3").value.trim() || "POINT 3").toUpperCase().slice(0, 15),
-        ($("ctP4").value.trim() || "POINT 4").toUpperCase().slice(0, 15)
+        ($("ctP3").value.trim() || "POINT 3").toUpperCase().slice(0, 15)
       ],
-      checkElectrical: $("ctElec").checked,
-      checkPhase: $("ctPhase").checked
+      checkElectrical: $("ctElec").checked
     };
     const saved = JSON.parse(localStorage.getItem(CUSTOM_TYPES_KEY) || "{}");
     saved[key] = profile;
@@ -1309,7 +1350,9 @@
       points: { ...currentRunPoints }
     };
     saveBaselinesToStorage();
-    log(`Saved healthy baseline for ${m} (${pts.length} point(s))`);
+    $("savedMachinesSel").value = m;
+    $("btnLoadMachine").disabled = false;
+    log(`Saved healthy baseline for ${m} (${pts.length}/${NUM_POINTS} point(s))`);
   });
 
   $("btnExportBaseline").addEventListener("click", () => {
@@ -1375,7 +1418,7 @@
   $("btnSetMachine").addEventListener("click", async () => {
     await syncMachineToProbe();
     currentRunPoints = {};
-    for (let i = 1; i <= 4; i++) $("pt-" + i).classList.remove("done");
+    for (let i = 1; i <= NUM_POINTS; i++) $("pt-" + i).classList.remove("done");
     refreshBaselineUI();
   });
 
@@ -1395,6 +1438,7 @@
   // Init
   loadCustomTypes();
   applyProfilePointsToUI();
+  refreshSavedMachinesDropdown();
   refreshBaselineUI();
 })();
 </script>
