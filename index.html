@@ -77,8 +77,10 @@
   .pt {
     text-align: center; padding: 10px 6px; border-radius: 10px;
     background: var(--card-2); border: 1px solid var(--border); font-size: 0.75rem; color: var(--muted);
+    cursor: pointer; user-select: none; transition: border-color 0.15s, background 0.15s;
   }
   .pt.done { border-color: var(--ok); color: var(--ok); background: rgba(34,197,94,0.1); font-weight: 700; }
+  .pt.selected { border-color: var(--accent); color: var(--text); background: rgba(56,189,248,0.16); box-shadow: 0 0 0 1px var(--accent); }
 
   .health-banner {
     display: grid; grid-template-columns: 110px 1fr; gap: 14px; align-items: center;
@@ -241,23 +243,22 @@
     </div>
   </div>
 
-  <!-- 2. TWO-WAY CALIBRATION & 30x3 BASELINE -->
+  <!-- 2. TWO-WAY CALIBRATION & PER-POINT 30x3 BASELINE -->
   <div class="card">
     <h2>
-      2. Healthy Baseline Calibration (30 × 3-Point Target)
+      2. Healthy Baseline Calibration (30 Samples Per Point)
       <span id="baselineBadge" class="baseline-pill missing">NO BASELINE (0/30)</span>
     </h2>
     <p style="font-size:0.78rem;color:var(--muted);margin-bottom:8px;">
-      Step 1: Press <strong>CAL twice</strong> on the probe (still, away from motor) for sensor noise floor.
-      Step 2: Record healthy 3-point cycles and click <strong>Add Current Run (+1)</strong> until each point reaches <strong>30/30</strong> samples. Readings are averaged automatically into your K-Means centroid in <code>localStorage</code>.
+      Click a point below to select where you are standing (e.g. <strong>Pt 1</strong>), take <strong>30 readings</strong> there using <strong>Add Reading (+1)</strong>, then move to the next point and repeat. Holding RESET on the probe keeps your current machine selected.
     </p>
     <div class="points" style="margin-bottom:10px;">
-      <div class="pt" id="bp-1">Pt 1: 0/30</div>
-      <div class="pt" id="bp-2">Pt 2: 0/30</div>
-      <div class="pt" id="bp-3">Pt 3: 0/30</div>
+      <div class="pt selected" id="bp-1" data-pt="1">Pt 1: 0/30</div>
+      <div class="pt" id="bp-2" data-pt="2">Pt 2: 0/30</div>
+      <div class="pt" id="bp-3" data-pt="3">Pt 3: 0/30</div>
     </div>
     <div class="row">
-      <button id="btnSaveBaseline" class="btn-baseline" disabled>Add Current Run to Baseline (+1)</button>
+      <button id="btnSaveBaseline" class="btn-baseline" disabled>Add Current Run to Pt 1 Baseline (+1)</button>
       <button id="btnExportBaseline" class="btn-secondary" disabled>Export Baselines</button>
       <button id="btnImportBaseline" class="btn-secondary">Import Baselines</button>
       <button id="btnDeleteBaseline" class="btn-disconnect" disabled style="flex:0.6;">Clear</button>
@@ -265,16 +266,16 @@
     </div>
   </div>
 
-  <!-- 3. MEASUREMENT POINTS (3-POINT SCAN) -->
+  <!-- 3. MEASUREMENT POINTS (SELECTABLE 3-POINT SCAN) -->
   <div class="card">
     <h2>
-      3. Measurement Points (Press START on Probe)
-      <span id="activePointLabel" style="color:var(--accent);">--</span>
+      3. Measurement Points (Tap to Select Active Point)
+      <span id="activePointLabel" style="color:var(--accent);">Selected: Point 1</span>
     </h2>
     <div class="points">
-      <div class="pt" id="pt-1">1. MOTOR DE</div>
-      <div class="pt" id="pt-2">2. DRIVEN DE</div>
-      <div class="pt" id="pt-3">3. MOTOR NDE</div>
+      <div class="pt selected" id="pt-1" data-pt="1">1. MOTOR DE</div>
+      <div class="pt" id="pt-2" data-pt="2">2. DRIVEN DE</div>
+      <div class="pt" id="pt-3" data-pt="3">3. MOTOR NDE</div>
     </div>
   </div>
 
@@ -477,7 +478,6 @@
   const AI_CONFIG_KEY = "factorypulse_ai_config_v1";
   const $ = id => document.getElementById(id);
 
-  // Provider presets for any LLM backend
   const AI_PRESETS = {
     gemini: {
       endpoint: "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
@@ -545,6 +545,7 @@
       const el = $("pt-" + (i + 1));
       if (el) el.textContent = `${i + 1}. ${prof.points[i]}`;
     }
+    updateSelectedPointUI();
   }
 
   function loadCustomTypes() {
@@ -571,10 +572,31 @@
   let currentBegin = null;
   let capturedScans = [];
   let currentRunPoints = {};
+  let latestPointReading = null;
+  let selectedPointIdx = 1;
   let baselines = loadBaselines();
   let isMuted = false;
 
-  // ===================== LOCAL STORAGE BASELINES (30 x 3) =====================
+  function updateSelectedPointUI() {
+    const prof = getActiveProfile();
+    for (let i = 1; i <= NUM_POINTS; i++) {
+      $("pt-" + i).classList.toggle("selected", i === selectedPointIdx);
+      $("bp-" + i).classList.toggle("selected", i === selectedPointIdx);
+    }
+    const label = prof.points[selectedPointIdx - 1] || `Point ${selectedPointIdx}`;
+    $("activePointLabel").textContent = `Selected: Pt ${selectedPointIdx} (${label})`;
+    $("btnSaveBaseline").textContent = `Add Reading to Pt ${selectedPointIdx} Baseline (+1)`;
+    $("btnSaveBaseline").disabled = !latestPointReading;
+  }
+
+  function selectPoint(idx) {
+    if (idx < 1 || idx > NUM_POINTS) return;
+    selectedPointIdx = idx;
+    updateSelectedPointUI();
+    log(`Selected active point: Pt ${idx} (${getActiveProfile().points[idx - 1]})`);
+  }
+
+  // ===================== LOCAL STORAGE BASELINES (30 PER POINT) =====================
   function loadBaselines() {
     try { return JSON.parse(localStorage.getItem(BASELINE_STORAGE_KEY) || "{}"); }
     catch { return {}; }
@@ -595,10 +617,6 @@
       counts[i - 1] = b.points[i]?.sampleCount || (b.points[i] ? 1 : 0);
     }
     return counts;
-  }
-
-  function isBaselineComplete(b) {
-    return getBaselineCounts(b).every(c => c >= TARGET_BASELINE_SAMPLES);
   }
 
   function mergeAveragePoint(existing, nextPt) {
@@ -673,7 +691,7 @@
       $("btnDeleteBaseline").disabled = true;
     }
     $("btnExportBaseline").disabled = Object.keys(baselines).length === 0;
-    $("btnSaveBaseline").disabled = Object.keys(currentRunPoints).length === 0;
+    $("btnSaveBaseline").disabled = !latestPointReading;
   }
 
   function loadSavedMachine(name) {
@@ -703,7 +721,7 @@
       : `Loaded partial baseline for ${name} (${minC}/${TARGET_BASELINE_SAMPLES} samples)`;
     $("diagSub").textContent = ready
       ? `Reference centroid ready (${b.rpm || 1440} RPM · ${b.lineFreq || 50} Hz). Press START on the probe for routine 3-point checks.`
-      : `Continue adding healthy 3-point cycles until all 3 points reach ${TARGET_BASELINE_SAMPLES}/${TARGET_BASELINE_SAMPLES}.`;
+      : `Select a point and keep adding healthy readings until all 3 points reach ${TARGET_BASELINE_SAMPLES}/${TARGET_BASELINE_SAMPLES}.`;
     $("faultList").innerHTML = "";
     log(`Loaded baseline for ${name} (min ${minC}/${TARGET_BASELINE_SAMPLES} samples)`);
 
@@ -1007,8 +1025,8 @@
         distance: null,
         status: "NO BASELINE",
         badgeClass: "watch",
-        headline: "Baseline not recorded for this machine yet",
-        sub: `Collect ${TARGET_BASELINE_SAMPLES} healthy 3-point cycles and click 'Add Current Run to Baseline (+1)'.`,
+        headline: "Baseline not recorded for this point yet",
+        sub: `Collect ${TARGET_BASELINE_SAMPLES} healthy readings for Pt ${pointIdx} using 'Add Reading (+1)'.`,
         faults: [{ title: "Reference Mode", detail: `Showing live FFT features for ${prof.label}.`, level: "ok" }]
       };
     }
@@ -1216,22 +1234,25 @@
 
   // ===================== DASHBOARD RENDER =====================
   function updateDashboard(loc) {
+    const targetIdx = selectedPointIdx;
     const feat = extractFeaturesAndSpectra(loc);
-    const diag = diagnosePoint(loc.index, feat);
+    const diag = diagnosePoint(targetIdx, feat);
     const prof = getActiveProfile();
-    const label = prof.points[loc.index - 1] || loc.name;
+    const label = prof.points[targetIdx - 1] || loc.name;
 
-    currentRunPoints[loc.index] = {
+    latestPointReading = {
       name: label,
       vector: feat.vector,
       vib1x: feat.vib1x, vib2x: feat.vib2x, vibHF: feat.vibHF, vibKurtMax: feat.vibKurtMax,
       micDbfs: feat.micDbfs, hall1xLine: feat.hall1xLine, hall2xLine: feat.hall2xLine,
       irC: feat.irC, vibCompact: feat.vibCompact
     };
+    currentRunPoints[targetIdx] = latestPointReading;
+
     capturedScans.push({
       begin: currentBegin,
       machine_type: $("machineType").value,
-      location_index: loc.index,
+      location_index: targetIdx,
       location_name: label,
       features: { ...feat, spectra: undefined, raw: undefined },
       diagnosis: diag,
@@ -1239,12 +1260,8 @@
     });
     $("btnDownload").disabled = false;
     $("btnRunAgents").disabled = false;
+    $("pt-" + targetIdx).classList.add("done");
     refreshBaselineUI();
-
-    if (loc.index >= 1 && loc.index <= NUM_POINTS) {
-      $("pt-" + loc.index).classList.add("done");
-    }
-    $("activePointLabel").textContent = `Point ${loc.index}: ${label}`;
 
     const badge = $("diagBadge");
     badge.textContent = diag.status;
@@ -1278,7 +1295,7 @@
     $("mKDist").textContent = diag.distance !== null ? diag.distance.toFixed(2) : "--";
     $("mClusterInfo").textContent = diag.hasBaseline ? `Cluster: ${diag.status}` : "Save baseline first";
 
-    const bPt = baselines[currentMachine()]?.points?.[loc.index];
+    const bPt = baselines[currentMachine()]?.points?.[targetIdx];
     if (feat.spectra.vib) {
       drawSpectrum("canvasVibFft", feat.spectra.vib, bPt?.vibCompact, [
         { freq: feat.f1x, label: "1X", color: "#f59e0b" },
@@ -1425,18 +1442,20 @@
     try { obj = JSON.parse(line); } catch (e) { log("JSON error: " + e.message); return; }
     if (obj.type === "begin") {
       currentBegin = obj;
-      log(`RX begin: ${obj.machine} pt ${obj.point}/${obj.points_total}`);
+      log(`RX begin: ${obj.machine} -> assigning to selected Pt ${selectedPointIdx}`);
     } else if (obj.type === "location") {
-      log(`RX location: ${obj.name} -> Running FFT + K-Means...`);
+      log(`RX location -> Running FFT + K-Means on Pt ${selectedPointIdx}...`);
       updateDashboard(obj);
     } else if (obj.type === "end") {
       sendLine(`ACK ${obj.scan_id}`);
       log(`TX: ACK ${obj.scan_id}`);
     } else if (obj.type === "reset") {
+      // Keep the current machine name & saved baselines; only clear temporary run indicators
       currentRunPoints = {};
       for (let i = 1; i <= NUM_POINTS; i++) $("pt-" + i).classList.remove("done");
       refreshBaselineUI();
-      log(`RX reset (run_id=${obj.run_id}) — saved baselines kept in storage`);
+      if (transport) syncMachineToProbe();
+      log(`RX reset (run_id=${obj.run_id}) — kept current machine '${currentMachine()}' and saved baselines`);
     } else if (obj.type === "buzzer") {
       isMuted = !!obj.muted;
       updateMuteUI();
@@ -1444,6 +1463,11 @@
   }
 
   // ===================== EVENTS =====================
+  for (let i = 1; i <= NUM_POINTS; i++) {
+    $("pt-" + i).addEventListener("click", () => selectPoint(i));
+    $("bp-" + i).addEventListener("click", () => selectPoint(i));
+  }
+
   $("tabFft").addEventListener("click", () => {
     $("tabFft").classList.add("active"); $("tabRaw").classList.remove("active");
     $("panelFft").classList.remove("hidden"); $("panelRaw").classList.add("hidden");
@@ -1505,9 +1529,9 @@
   });
 
   $("btnSaveBaseline").addEventListener("click", () => {
+    if (!latestPointReading) return;
     const m = currentMachine();
-    const pts = Object.keys(currentRunPoints);
-    if (pts.length === 0) return;
+    const k = selectedPointIdx;
 
     const existing = baselines[m] || {
       machine: m,
@@ -1517,9 +1541,7 @@
       points: {}
     };
 
-    for (const k of pts) {
-      existing.points[k] = mergeAveragePoint(existing.points[k], currentRunPoints[k]);
-    }
+    existing.points[k] = mergeAveragePoint(existing.points[k], latestPointReading);
     existing.machineType = $("machineType").value;
     existing.rpm = Number($("rpmInput").value) || 1440;
     existing.lineFreq = Number($("lineFreqInput").value) || 50;
@@ -1530,13 +1552,11 @@
     $("savedMachinesSel").value = m;
     $("btnLoadMachine").disabled = false;
 
-    const counts = getBaselineCounts(existing);
-    log(`Updated healthy baseline for ${m} -> Pt1: ${counts[0]}/${TARGET_BASELINE_SAMPLES}, Pt2: ${counts[1]}/${TARGET_BASELINE_SAMPLES}, Pt3: ${counts[2]}/${TARGET_BASELINE_SAMPLES}`);
-
-    // Clear current run checkmarks so operator can immediately take the next cycle
-    currentRunPoints = {};
-    for (let i = 1; i <= NUM_POINTS; i++) $("pt-" + i).classList.remove("done");
-    refreshBaselineUI();
+    const cnt = existing.points[k].sampleCount;
+    log(`Added sample to ${m} Pt ${k} (${cnt}/${TARGET_BASELINE_SAMPLES})`);
+    if (cnt === TARGET_BASELINE_SAMPLES && k < NUM_POINTS) {
+      log(`Pt ${k} reached ${TARGET_BASELINE_SAMPLES}/${TARGET_BASELINE_SAMPLES}! Ready to move to Pt ${k + 1}.`);
+    }
   });
 
   $("btnExportBaseline").addEventListener("click", () => {
@@ -1670,7 +1690,6 @@
     log(`Saved AI config: ${cfg.provider} / ${cfg.model || "(no model)"}`);
   });
 
-  // Collect latest reading for each of the 3 points
   function getLatestCycleSummary() {
     const byPoint = {};
     for (const s of capturedScans) {
@@ -1815,7 +1834,6 @@ Respond STRICTLY as a raw JSON object (no markdown fences) with these exact 4 st
       const data = await res.json();
       rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
     } else {
-      // OpenAI-compatible (NVIDIA NIM, OpenAI, Groq, Ollama, Custom)
       const headers = { "Content-Type": "application/json" };
       if (apiKey) headers["Authorization"] = `Bearer ${apiKey}`;
       const res = await fetch(endpoint, {
