@@ -260,14 +260,14 @@
     </div>
   </div>
 
-  <!-- 2. HEALTHY BASELINE CALIBRATION -->
-  <div class="card">
+  <!-- 2. HEALTHY BASELINE CALIBRATION (SHOWN ONLY IN TRAINING MODE) -->
+  <div class="card" id="cardTraining">
     <h2>
       2. Healthy Baseline Calibration (Training Mode)
       <span id="baselineBadge" class="baseline-pill missing">NO BASELINE SAVED</span>
     </h2>
     <p id="modeHint" style="font-size:0.78rem;color:var(--muted);margin-bottom:10px;">
-      <strong>TRAINING MODE:</strong> Press <strong>START</strong> once at <strong>DE → NDE → Driven DE</strong>. Each point records for <strong>60 s</strong> and averages 30 samples on the probe. When all 3 points finish, click <strong>Add Reading to Baseline</strong> once to save all 3 points.
+      <strong>TRAINING MODE:</strong> Press <strong>START</strong> once at <strong>DE → NDE → Driven DE</strong>. Each point records for <strong>60 s</strong> and averages 30 samples on the probe. When all 3 points finish, click <strong>Add 3-Point Baseline</strong> once to save all 3 points locally (Export/Import is only for backup or moving to another device).
     </p>
     <div class="row">
       <button id="btnSaveBaseline" class="btn-baseline" disabled>Add 3-Point Baseline (0/3 ready)</button>
@@ -291,8 +291,8 @@
     </div>
   </div>
 
-  <!-- 4. DIAGNOSTIC VERDICT (K-MEANS + FFT) -->
-  <div class="card">
+  <!-- 4. DIAGNOSTIC VERDICT (SHOWN ONLY IN INSPECTION MODE) -->
+  <div class="card hidden" id="cardDiagnosis">
     <h2>
       4. AI Predictive Diagnosis (K-Means + FFT)
       <span id="diagBadge" class="badge watch">AWAITING SCAN</span>
@@ -305,15 +305,15 @@
       <div>
         <div style="font-size:0.95rem;font-weight:700;" id="diagHeadline">No scan analyzed yet</div>
         <div style="font-size:0.78rem;color:var(--muted);margin-top:2px;" id="diagSub">
-          In Training mode, capture all 3 points (60s each) and click save. Switch to Inspection mode for 1s checks.
+          Load a saved healthy baseline, then press START on the probe (DE → NDE → Driven DE) for 1 s inspection checks.
         </div>
         <div class="fault-list" id="faultList"></div>
       </div>
     </div>
   </div>
 
-  <!-- 4B. AGENTIC AI WORKFLOW (ANY AI MODEL + OFFLINE FALLBACK) -->
-  <div class="card">
+  <!-- 4B. AGENTIC AI WORKFLOW (SHOWN ONLY IN INSPECTION MODE) -->
+  <div class="card hidden" id="cardAgents">
     <h2>
       4B. Agentic AI Maintenance Team (Prototype)
       <span id="agentBadge" class="badge watch">IDLE</span>
@@ -381,8 +381,8 @@
     </div>
   </div>
 
-  <!-- 5. PROCESSED METRICS SUMMARY -->
-  <div class="card">
+  <!-- 5. PROCESSED METRICS SUMMARY (SHOWN ONLY IN INSPECTION MODE) -->
+  <div class="card hidden" id="cardFeatures">
     <h2>5. Extracted Features (Active Point)</h2>
     <div class="grid">
       <div class="metric">
@@ -418,8 +418,8 @@
     </div>
   </div>
 
-  <!-- 6. FFT SPECTRUM & RAW WAVEFORMS -->
-  <div class="card">
+  <!-- 6. FFT SPECTRUM & RAW WAVEFORMS (SHOWN ONLY IN INSPECTION MODE) -->
+  <div class="card hidden" id="cardSignalAnalysis">
     <h2>
       6. Signal Analysis
       <div class="tabs">
@@ -562,16 +562,23 @@
   let isMuted = false;
   let activeMode = "BASE"; // "BASE" = Training (60s), "INSPECT" = Inspection (1s)
 
-  // ===================== MODE SWITCHER =====================
+  // ===================== MODE SWITCHER (SHOW/HIDE SECTIONS) =====================
   function setMode(mode, notifyProbe = true) {
     activeMode = mode === "INSPECT" ? "INSPECT" : "BASE";
     const isTrain = activeMode === "BASE";
+
     $("btnModeTrain").className = isTrain ? "mode-btn active-train" : "mode-btn";
     $("btnModeInspect").className = isTrain ? "mode-btn" : "mode-btn active-inspect";
     $("activePointLabel").textContent = isTrain ? "Mode: TRAINING (60s)" : "Mode: INSPECTION (1s)";
-    $("modeHint").innerHTML = isTrain
-      ? "<strong>TRAINING MODE:</strong> Press <strong>START</strong> once at <strong>DE → NDE → Driven DE</strong>. Each point records for <strong>60 s</strong> (30 averaged blocks). When all 3 finish, click <strong>Add 3-Point Baseline</strong> once to save."
-      : "<strong>INSPECTION MODE:</strong> Press <strong>START</strong> at <strong>DE → NDE → Driven DE</strong>. Each point records a fast <strong>1 s</strong> window and scores against your saved healthy baseline.";
+
+    // Training mode: ONLY Section 2 (plus 1, 3, Log)
+    // Inspection mode: Sections 4, 4B, 5, and 6 (plus 1, 3, Log)
+    $("cardTraining").classList.toggle("hidden", !isTrain);
+    $("cardDiagnosis").classList.toggle("hidden", isTrain);
+    $("cardAgents").classList.toggle("hidden", isTrain);
+    $("cardFeatures").classList.toggle("hidden", isTrain);
+    $("cardSignalAnalysis").classList.toggle("hidden", isTrain);
+
     refreshBaselineUI();
     if (notifyProbe && transport) {
       sendLine(isTrain ? "MODE BASE" : "MODE INSPECT");
@@ -646,7 +653,6 @@
 
     currentRunPoints = {};
     for (let i = 1; i <= NUM_POINTS; i++) $("pt-" + i).classList.remove("done");
-    // Auto-switch to Inspection mode when loading a saved healthy baseline
     setMode("INSPECT", false);
     refreshBaselineUI();
 
@@ -1235,7 +1241,7 @@
       currentBegin = obj;
       log(`RX begin: ${obj.machine} pt ${obj.point}/${obj.points_total} (mode=${obj.mode || activeMode})`);
     } else if (obj.type === "location") {
-      log(`RX location: ${obj.name} (avg_samples=${obj.avg_samples || 1}) -> Running FFT + K-Means...`);
+      log(`RX location: ${obj.name} (avg_samples=${obj.avg_samples || 1})`);
       updateDashboard(obj);
     } else if (obj.type === "end") {
       sendLine(`ACK ${obj.scan_id}`);
@@ -1300,7 +1306,7 @@
     log(`Saved custom machine type: ${label}`);
   });
 
-  // ONE-CLICK SAVE ALL 3 POINTS TO HEALTHY BASELINE
+  // ONE-CLICK SAVE ALL 3 POINTS TO LOCALSTORAGE HEALTHY BASELINE
   $("btnSaveBaseline").addEventListener("click", () => {
     const m = currentMachine();
     if (Object.keys(currentRunPoints).length < NUM_POINTS) return;
@@ -1315,8 +1321,7 @@
     saveBaselinesToStorage();
     $("savedMachinesSel").value = m;
     $("btnLoadMachine").disabled = false;
-    log(`Saved complete 3-point healthy baseline for ${m} (DE, NDE, Driven DE)!`);
-    // Automatically move to Inspection mode for future 1s checks
+    log(`Saved complete 3-point healthy baseline for ${m} locally (DE, NDE, Driven DE)!`);
     setMode("INSPECT", true);
   });
 
