@@ -85,13 +85,6 @@
     width: 100%; padding: 10px 11px; border-radius: 10px;
     border: 1px solid var(--border); background: var(--card-2); color: var(--text); font-size: 0.9rem;
   }
-  .points { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .pt {
-    text-align: center; padding: 10px 6px; border-radius: 10px;
-    background: var(--card-2); border: 1px solid var(--border); font-size: 0.75rem; color: var(--muted);
-    user-select: none;
-  }
-  .pt.done { border-color: var(--ok); color: var(--ok); background: rgba(34,197,94,0.1); font-weight: 700; }
 
   .health-banner {
     display: grid; grid-template-columns: 110px 1fr; gap: 14px; align-items: center;
@@ -184,7 +177,7 @@
     <!-- SIDE-BY-SIDE MODE SELECTOR -->
     <div class="mode-bar">
       <button id="btnModeTrain" class="mode-btn active-train">TRAINING (60s / point)</button>
-      <button id="btnModeInspect" class="mode-btn">INSPECTION (1s / point)</button>
+      <button id="btnModeInspect" class="mode-btn">INSPECTION (10s / point)</button>
     </div>
 
     <div class="row" style="margin-top: 10px;">
@@ -278,19 +271,6 @@
     </div>
   </div>
 
-  <!-- 3. MEASUREMENT POINTS (DE -> NDE -> DRIVEN DE) -->
-  <div class="card">
-    <h2>
-      3. Measurement Points (DE → NDE → Driven DE)
-      <span id="activePointLabel" style="color:var(--accent);">Mode: TRAINING (60s)</span>
-    </h2>
-    <div class="points">
-      <div class="pt" id="pt-1">1. MOTOR DE</div>
-      <div class="pt" id="pt-2">2. MOTOR NDE</div>
-      <div class="pt" id="pt-3">3. DRIVEN DE</div>
-    </div>
-  </div>
-
   <!-- 4. DIAGNOSTIC VERDICT (SHOWN ONLY IN INSPECTION MODE) -->
   <div class="card hidden" id="cardDiagnosis">
     <h2>
@@ -300,12 +280,12 @@
     <div class="health-banner">
       <div class="score-ring" id="scoreRing">
         <div class="num" id="healthScore">--</div>
-        <div class="lbl">Health %</div>
+        <div class="lbl" id="healthPointLbl">Health %</div>
       </div>
       <div>
         <div style="font-size:0.95rem;font-weight:700;" id="diagHeadline">No scan analyzed yet</div>
         <div style="font-size:0.78rem;color:var(--muted);margin-top:2px;" id="diagSub">
-          Load a saved healthy baseline, then press START on the probe (DE → NDE → Driven DE) for 1 s inspection checks.
+          Load a saved healthy baseline, then press START on the probe (DE → NDE → Driven DE) for 10 s inspection checks.
         </div>
         <div class="fault-list" id="faultList"></div>
       </div>
@@ -526,14 +506,6 @@
     return MACHINE_PROFILES[$("machineType").value] || MACHINE_PROFILES.generic;
   }
 
-  function applyProfilePointsToUI() {
-    const prof = getActiveProfile();
-    for (let i = 0; i < NUM_POINTS; i++) {
-      const el = $("pt-" + (i + 1));
-      if (el) el.textContent = `${i + 1}. ${prof.points[i]}`;
-    }
-  }
-
   function loadCustomTypes() {
     try {
       const saved = JSON.parse(localStorage.getItem(CUSTOM_TYPES_KEY) || "{}");
@@ -560,7 +532,7 @@
   let currentRunPoints = {};
   let baselines = loadBaselines();
   let isMuted = false;
-  let activeMode = "BASE"; // "BASE" = Training (60s), "INSPECT" = Inspection (1s)
+  let activeMode = "BASE"; // "BASE" = Training (60s), "INSPECT" = Inspection (10s)
 
   // ===================== MODE SWITCHER (SHOW/HIDE SECTIONS) =====================
   function setMode(mode, notifyProbe = true) {
@@ -569,10 +541,9 @@
 
     $("btnModeTrain").className = isTrain ? "mode-btn active-train" : "mode-btn";
     $("btnModeInspect").className = isTrain ? "mode-btn" : "mode-btn active-inspect";
-    $("activePointLabel").textContent = isTrain ? "Mode: TRAINING (60s)" : "Mode: INSPECTION (1s)";
 
-    // Training mode: ONLY Section 2 (plus 1, 3, Log)
-    // Inspection mode: Sections 4, 4B, 5, and 6 (plus 1, 3, Log)
+    // Training mode: ONLY Section 2 (plus 1 and Serial Log)
+    // Inspection mode: Sections 4, 4B, 5, and 6 (plus 1 and Serial Log)
     $("cardTraining").classList.toggle("hidden", !isTrain);
     $("cardDiagnosis").classList.toggle("hidden", isTrain);
     $("cardAgents").classList.toggle("hidden", isTrain);
@@ -646,13 +617,11 @@
     $("machineInput").value = b.machine || name;
     if (b.machineType && MACHINE_PROFILES[b.machineType]) {
       $("machineType").value = b.machineType;
-      applyProfilePointsToUI();
     }
     if (b.rpm) $("rpmInput").value = b.rpm;
     if (b.lineFreq) $("lineFreqInput").value = b.lineFreq;
 
     currentRunPoints = {};
-    for (let i = 1; i <= NUM_POINTS; i++) $("pt-" + i).classList.remove("done");
     setMode("INSPECT", false);
     refreshBaselineUI();
 
@@ -660,11 +629,12 @@
     badge.textContent = "BASELINE LOADED";
     badge.className = "badge healthy";
     $("healthScore").textContent = "--";
+    $("healthPointLbl").textContent = "Health %";
     $("scoreRing").style.borderColor = "var(--ok)";
     $("diagHeadline").textContent = `Loaded healthy baseline for ${name}`;
-    $("diagSub").textContent = `Switched to INSPECTION (1s) mode. Press START on the probe (DE → NDE → Driven DE).`;
+    $("diagSub").textContent = `Switched to INSPECTION (10s) mode. Press START on the probe (DE → NDE → Driven DE).`;
     $("faultList").innerHTML = "";
-    log(`Loaded baseline for ${name} -> switched to INSPECTION (1s) mode`);
+    log(`Loaded baseline for ${name} -> switched to INSPECTION (10s) mode`);
 
     if (transport) {
       syncMachineToProbe();
@@ -915,7 +885,7 @@
     return out;
   }
 
-  // ===================== K-MEANS & FAULT CLASSIFIER =====================
+  // ===================== K-MEANS & FAULT CLASSIFIER (NOISE-TOLERANT) =====================
   function diagnosePoint(pointIdx, feat) {
     const m = currentMachine();
     const prof = getActiveProfile();
@@ -940,51 +910,52 @@
 
     const bv = basePt.vector, v = feat.vector;
     const scales = [
-      Math.max(0.03, bv[0] * 0.35), Math.max(0.8, bv[1] * 0.30), Math.max(0.015, bv[2] * 0.45),
-      Math.max(0.012, bv[3] * 0.45), Math.max(0.04, bv[4] * 0.40), 6.0,
-      Math.max(0.08, bv[6] * 0.50), Math.max(0.08, bv[7] * 0.50), 8.0
+      Math.max(0.06, bv[0] * 0.45), Math.max(1.2, bv[1] * 0.35), Math.max(0.025, bv[2] * 0.60),
+      Math.max(0.020, bv[3] * 0.60), Math.max(0.08, bv[4] * 0.55), 10.0,
+      Math.max(0.10, bv[6] * 0.60), Math.max(0.10, bv[7] * 0.60), 10.0
     ];
-    const weights = [1.4, 1.0, 1.3, 1.2, 1.3, 0.8, prof.checkElectrical ? 1.0 : 0.3, prof.checkElectrical ? 1.0 : 0.3, 1.2];
+    const weights = [1.4, 1.0, 1.2, 1.1, 1.1, 0.5, prof.checkElectrical ? 0.9 : 0.2, prof.checkElectrical ? 0.9 : 0.2, 1.2];
     let sumSq = 0, wSum = 0;
     for (let i = 0; i < v.length; i++) {
       const z = (v[i] - bv[i]) / scales[i];
       sumSq += weights[i] * z * z; wSum += weights[i];
     }
     const dist = Math.sqrt(sumSq / wSum);
-    const score = Math.max(0, Math.min(100, Math.round(100 * Math.exp(-0.22 * Math.max(0, dist - 0.35) ** 1.7))));
+    const score = Math.max(0, Math.min(100, Math.round(100 * Math.exp(-0.20 * Math.max(0, dist - 0.40) ** 1.6))));
 
     let status = "HEALTHY", badgeClass = "healthy", headline = "Operating inside healthy baseline cluster";
-    if (dist >= 2.6 || score < 45) { status = "CRITICAL"; badgeClass = "critical"; headline = "Severe deviation from healthy cluster detected"; }
-    else if (dist >= 1.75 || score < 68) { status = "WARNING"; badgeClass = "warning"; headline = "Significant fault signature emerging"; }
-    else if (dist >= 1.15 || score < 85) { status = "WATCH"; badgeClass = "watch"; headline = "Minor drift from healthy baseline"; }
+    if (dist >= 2.8 || score < 45) { status = "CRITICAL"; badgeClass = "critical"; headline = "Severe deviation from healthy cluster detected"; }
+    else if (dist >= 1.9 || score < 68) { status = "WARNING"; badgeClass = "warning"; headline = "Significant fault signature emerging"; }
+    else if (dist >= 1.25 || score < 85) { status = "WATCH"; badgeClass = "watch"; headline = "Minor drift from healthy baseline"; }
 
-    const r1x = feat.vib1x / Math.max(0.005, basePt.vib1x || 0.005);
-    const r2x = feat.vib2x / Math.max(0.005, basePt.vib2x || 0.005);
-    const rHF = feat.vibHF / Math.max(0.01, basePt.vibHF || 0.01);
+    const r1x = feat.vib1x / Math.max(0.01, basePt.vib1x || 0.01);
+    const r2x = feat.vib2x / Math.max(0.01, basePt.vib2x || 0.01);
+    const rHF = feat.vibHF / Math.max(0.02, basePt.vibHF || 0.02);
     const dKurt = (feat.vibKurtMax ?? 3) - (basePt.vibKurtMax ?? 3);
     const dMic = (feat.micDbfs ?? -60) - (basePt.micDbfs ?? -60);
-    const rFlux50 = feat.hall1xLine / Math.max(0.02, basePt.hall1xLine || 0.02);
-    const rFlux100 = feat.hall2xLine / Math.max(0.02, basePt.hall2xLine || 0.02);
+    const rFlux50 = feat.hall1xLine / Math.max(0.03, basePt.hall1xLine || 0.03);
+    const rFlux100 = feat.hall2xLine / Math.max(0.03, basePt.hall2xLine || 0.03);
     const dTemp = (feat.irC !== null && basePt.irC !== null) ? (feat.irC - basePt.irC) : 0;
 
-    if (r1x > 1.8 && (feat.vib1x - basePt.vib1x) > 0.015)
-      faults.push({ title: "Rotor Unbalance (1X RPM Peak)", detail: `1X (${feat.f1x.toFixed(1)} Hz) is ${r1x.toFixed(1)}× baseline.`, level: r1x > 2.8 ? "err" : "warn" });
-    if (r2x > 1.8 && (feat.vib2x - basePt.vib2x) > 0.012)
-      faults.push({ title: "Shaft Misalignment / Looseness (2X RPM)", detail: `2X (${(feat.f1x * 2).toFixed(1)} Hz) is ${r2x.toFixed(1)}× baseline.`, level: r2x > 2.8 ? "err" : "warn" });
-    if ((rHF > 1.8 && dKurt > 0.8) || (dKurt > 2.0) || (rHF > 2.2 && dMic > 4.5))
-      faults.push({ title: "Bearing Wear / Early Lubrication Fault", detail: `HF ${rHF.toFixed(1)}× baseline, kurtosis +${dKurt.toFixed(2)}, mic ${dMic >= 0 ? "+" : ""}${dMic.toFixed(1)} dB.`, level: (rHF > 2.6 || dKurt > 2.5) ? "err" : "warn" });
-    if (prof.checkElectrical && (rFlux50 > 2.0 || rFlux100 > 2.0))
-      faults.push({ title: "Electrical / Winding / Rotor Bar Anomaly", detail: `Flux harmonics (${feat.fLine} Hz: ${rFlux50.toFixed(1)}×, ${feat.fLine * 2} Hz: ${rFlux100.toFixed(1)}×).`, level: (rFlux50 > 3.0 || rFlux100 > 3.0) ? "err" : "warn" });
-    if (dTemp > 12)
-      faults.push({ title: "Overheating / Thermal Rise", detail: `Object temp +${dTemp.toFixed(1)} °C above baseline (${fmt(feat.irC, 1)} °C).`, level: dTemp > 22 ? "err" : "warn" });
+    if (r1x > 2.5 && (feat.vib1x - basePt.vib1x) > 0.03)
+      faults.push({ title: "Rotor Unbalance (1X RPM Peak)", detail: `1X (${feat.f1x.toFixed(1)} Hz) is ${r1x.toFixed(1)}× baseline.`, level: r1x > 3.5 ? "err" : "warn" });
+    if (r2x > 2.5 && (feat.vib2x - basePt.vib2x) > 0.025)
+      faults.push({ title: "Shaft Misalignment / Looseness (2X RPM)", detail: `2X (${(feat.f1x * 2).toFixed(1)} Hz) is ${r2x.toFixed(1)}× baseline.`, level: r2x > 3.5 ? "err" : "warn" });
+    // Require actual kurtosis rise (> 1.0) so loud ambient shop noise alone does not trigger false bearing wear
+    if ((rHF > 2.5 && dKurt > 1.0) || (dKurt > 2.5))
+      faults.push({ title: "Bearing Wear / Early Lubrication Fault", detail: `HF ${rHF.toFixed(1)}× baseline, kurtosis +${dKurt.toFixed(2)}, mic ${dMic >= 0 ? "+" : ""}${dMic.toFixed(1)} dB.`, level: (rHF > 3.5 || dKurt > 3.0) ? "err" : "warn" });
+    if (prof.checkElectrical && (rFlux50 > 2.5 || rFlux100 > 2.5))
+      faults.push({ title: "Electrical / Winding / Rotor Bar Anomaly", detail: `Flux harmonics (${feat.fLine} Hz: ${rFlux50.toFixed(1)}×, ${feat.fLine * 2} Hz: ${rFlux100.toFixed(1)}×).`, level: (rFlux50 > 3.5 || rFlux100 > 3.5) ? "err" : "warn" });
+    if (dTemp > 14)
+      faults.push({ title: "Overheating / Thermal Rise", detail: `Object temp +${dTemp.toFixed(1)} °C above baseline (${fmt(feat.irC, 1)} °C).`, level: dTemp > 24 ? "err" : "warn" });
     if (faults.length === 0)
-      faults.push(dist >= 1.15
+      faults.push(dist >= 1.25
         ? { title: "General Deviation Outside Baseline Cluster", detail: "Combined energy shifted slightly. Monitor closely.", level: "warn" }
         : { title: "All Signatures Normal", detail: "All sensors sit close to the healthy baseline centroid.", level: "ok" });
 
     return {
       hasBaseline: true, score, distance: dist, status, badgeClass, headline,
-      sub: `K-Means distance: ${dist.toFixed(2)} (Healthy < 1.15 · Warning ≥ 1.75 · Critical ≥ 2.60)`,
+      sub: `K-Means distance: ${dist.toFixed(2)} (Healthy < 1.25 · Warning ≥ 1.90 · Critical ≥ 2.80)`,
       faults
     };
   }
@@ -1080,15 +1051,16 @@
     });
     $("btnDownload").disabled = false;
     $("btnRunAgents").disabled = false;
-    if (idx >= 1 && idx <= NUM_POINTS) $("pt-" + idx).classList.add("done");
     refreshBaselineUI();
 
     const badge = $("diagBadge");
-    badge.textContent = diag.status; badge.className = `badge ${diag.badgeClass}`;
+    badge.textContent = `${diag.status} (${label})`;
+    badge.className = `badge ${diag.badgeClass}`;
     $("healthScore").textContent = diag.score !== null ? diag.score : "--";
+    $("healthPointLbl").textContent = label;
     $("scoreRing").style.borderColor = diag.badgeClass === "healthy" ? "var(--ok)" :
       diag.badgeClass === "warning" ? "var(--warn)" : diag.badgeClass === "critical" ? "var(--err)" : "var(--accent)";
-    $("diagHeadline").textContent = diag.headline;
+    $("diagHeadline").textContent = `${label}: ${diag.headline}`;
     $("diagSub").textContent = diag.sub;
 
     const fl = $("faultList"); fl.innerHTML = "";
@@ -1248,7 +1220,6 @@
       log(`TX: ACK ${obj.scan_id}`);
     } else if (obj.type === "reset") {
       currentRunPoints = {};
-      for (let i = 1; i <= NUM_POINTS; i++) $("pt-" + i).classList.remove("done");
       refreshBaselineUI();
       if (transport) { syncMachineToProbe(); sendLine(activeMode === "BASE" ? "MODE BASE" : "MODE INSPECT"); }
       log(`RX reset (run_id=${obj.run_id}) — kept machine '${currentMachine()}'`);
@@ -1277,7 +1248,7 @@
   $("machineType").addEventListener("change", () => {
     const isCustom = $("machineType").value === "__custom__";
     $("customTypeForm").classList.toggle("hidden", !isCustom);
-    if (!isCustom) { applyProfilePointsToUI(); if (transport) syncMachineToProbe(); }
+    if (!isCustom && transport) syncMachineToProbe();
   });
 
   $("btnSaveCustomType").addEventListener("click", () => {
@@ -1302,7 +1273,7 @@
       sel.insertBefore(opt, sel.querySelector('option[value="__custom__"]'));
     }
     sel.value = key; $("customTypeForm").classList.add("hidden");
-    applyProfilePointsToUI(); if (transport) syncMachineToProbe();
+    if (transport) syncMachineToProbe();
     log(`Saved custom machine type: ${label}`);
   });
 
@@ -1370,7 +1341,6 @@
     await syncMachineToProbe();
     await sendLine(activeMode === "BASE" ? "MODE BASE" : "MODE INSPECT");
     currentRunPoints = {};
-    for (let i = 1; i <= NUM_POINTS; i++) $("pt-" + i).classList.remove("done");
     refreshBaselineUI();
   });
 
@@ -1572,7 +1542,6 @@ Respond STRICTLY as raw JSON with 4 string keys: "investigation", "schedule", "a
   // Init
   loadCustomTypes();
   loadAiConfig();
-  applyProfilePointsToUI();
   refreshSavedMachinesDropdown();
   setMode("BASE", false);
 })();
