@@ -528,6 +528,7 @@
   let helloTimer = null;
   let rxBuffer = "";
   let currentBegin = null;
+  let calNoiseFloor = { vibRms: null, micDbfs: null, hall: null };
   let capturedScans = [];
   let currentRunPoints = {};
   let baselines = loadBaselines();
@@ -804,6 +805,22 @@
     return out;
   }
 
+  // ===================== NOISE-FLOOR SUBTRACTION (FROM CAL BUTTON) =====================
+  function subtractPowerRms(measured, floor) {
+    if (measured === null || measured === undefined || !Number.isFinite(measured)) return null;
+    if (floor === null || floor === undefined || !Number.isFinite(floor) || floor <= 0) return measured;
+    return Math.sqrt(Math.max(0, measured * measured - floor * floor));
+  }
+
+  function subtractMicDbfs(measuredDb, floorDb) {
+    if (measuredDb === null || measuredDb === undefined || !Number.isFinite(measuredDb)) return null;
+    if (floorDb === null || floorDb === undefined || !Number.isFinite(floorDb)) return measuredDb;
+    const pMeas = Math.pow(10, measuredDb / 10);
+    const pFloor = Math.pow(10, floorDb / 10);
+    const pNet = Math.max(1e-12, pMeas - pFloor);
+    return Math.max(-96, 10 * Math.log10(pNet));
+  }
+
   function extractFeaturesAndSpectra(loc) {
     const rpm = Math.max(300, Number($("rpmInput").value) || 1440);
     const fLine = Math.max(40, Number($("lineFreqInput").value) || 50);
@@ -813,10 +830,12 @@
       rpm, fLine, f1x,
       vibRmsTot: null, vibPeakMax: null, vibKurtMax: null,
       vibDomFreq: null, vibDomAmp: null, vib1x: 0, vib2x: 0, vib3x: 0, vibHF: 0,
-      micDbfs: loc.mic_dbfs ?? null, micDomFreq: null, micHF: 0,
+      micDbfs: subtractMicDbfs(loc.mic_dbfs ?? null, calNoiseFloor.micDbfs),
+      micDomFreq: null, micHF: 0,
       hallRmsTot: null, hall1xLine: 0, hall2xLine: 0,
       irC: loc.ir_temp_c ?? null,
       avgSamples: loc.avg_samples || 1,
+      calApplied: (calNoiseFloor.vibRms !== null || calNoiseFloor.micDbfs !== null || calNoiseFloor.hall !== null),
       spectra: {}, raw: {}
     };
 
@@ -842,7 +861,10 @@
       out.vib2x = peakInBand(spec, f2x - tol, f2x + tol).amp;
       out.vib3x = peakInBand(spec, f3x - tol, f3x + tol).amp;
       out.vibHF = bandEnergy(spec, 500, Math.min(1500, fs / 2));
-      if (loc.vib_rms_g) out.vibRmsTot = Math.hypot(loc.vib_rms_g[0] || 0, loc.vib_rms_g[1] || 0, loc.vib_rms_g[2] || 0);
+      if (loc.vib_rms_g) {
+        const rawRms = Math.hypot(loc.vib_rms_g[0] || 0, loc.vib_rms_g[1] || 0, loc.vib_rms_g[2] || 0);
+        out.vibRmsTot = subtractPowerRms(rawRms, calNoiseFloor.vibRms);
+      }
       if (loc.vib_peak_g) out.vibPeakMax = Math.max(...loc.vib_peak_g.map(v => v || 0));
       if (loc.vib_kurtosis) out.vibKurtMax = Math.max(...loc.vib_kurtosis.map(v => v || 0));
     }
@@ -877,7 +899,13 @@
       out.spectra.hall = spec;
       out.hall1xLine = peakInBand(spec, fLine - 3, fLine + 3).amp;
       out.hall2xLine = peakInBand(spec, fLine * 2 - 4, fLine * 2 + 4).amp;
-      if (loc.hall_rms_mT) out.hallRmsTot = Math.hypot(loc.hall_rms_mT[0] || 0, loc.hall_rms_mT[1] || 0, loc.hall_rms_mT[2] || 0);
+      if (loc.hall_rms_mT) {
+        const rawHallRms = Math.hypot(loc.hall_rms_mT[0] || 0, loc.hall_rms_mT[1] || 0, loc.hall_rms_mT[2] || 0);
+        const floorHall = Array.isArray(calNoiseFloor.hall)
+          ? Math.hypot(calNoiseFloor.hall[0] || 0, calNoiseFloor.hall[1] || 0, calNoiseFloor.hall[2] || 0)
+          : null;
+        out.hallRmsTot = subtractPowerRms(rawHallRms, floorHall);
+      }
     }
 
     out.vector = [
@@ -956,7 +984,7 @@
 
     return {
       hasBaseline: true, score, distance: dist, status, badgeClass, headline,
-      sub: `K-Means distance: ${dist.toFixed(2)} (Healthy < 1.25 · Warning ≥ 1.90 · Critical ≥ 2.80)`,
+      sub: `K-Means distance: ${dist.toFixed(2)} (Healthy < 1.25 · Warning ≥ 1.90 · Critical ≥ 2.80)${feat.calApplied ? " · CAL subtracted" : ""}`,
       faults
     };
   }
@@ -1212,6 +1240,12 @@
     try { obj = JSON.parse(line); } catch (e) { log("JSON error: " + e.message); return; }
     if (obj.type === "begin") {
       currentBegin = obj;
+      if (typeof obj.base_vib_rms_g === "number" && Number.isFinite(obj.base_vib_rms_g)) calNoiseFloor.vibRms = obj.base_vib_rms_g;
+      if (typeof obj.base_mic_dbfs === "number" && Number.isFinite(obj.base_mic_dbfs)) calNoiseFloor.micDbfs = obj.base_mic_dbfs;
+      if (Array.isArray(obj.base_hall_mT) && obj.base_hall_mT.every(v => typeof v === "number" && Number.isFinite(v))) calNoiseFloor.hall = obj.base_hall_mT;
+      if (calNoiseFloor.vibRms !== null || calNoiseFloor.micDbfs !== null) {
+        log(`CAL floor active: vib=${fmt(calNoiseFloor.vibRms, 3)}g, mic=${fmt(calNoiseFloor.micDbfs, 1)}dBFS`);
+      }
       log(`RX begin: ${obj.machine} pt ${obj.point}/${obj.points_total} (mode=${obj.mode || activeMode})`);
     } else if (obj.type === "location") {
       log(`RX location: ${obj.name} (avg_samples=${obj.avg_samples || 1})`);
@@ -1561,7 +1595,6 @@ Respond STRICTLY as raw JSON with 4 string keys: "investigation", "schedule", "a
     $("agentBadge").textContent = "APPROVED & SENT"; $("agentBadge").className = "badge healthy";
   });
 
-  
   // Init
   loadCustomTypes();
   loadAiConfig();
