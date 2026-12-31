@@ -69,6 +69,18 @@
   .btn-ok { background: rgba(34,197,94,0.2); color: #bbf7d0; border: 1px solid rgba(34,197,94,0.5); }
   .btn-muted { background: rgba(245,158,11,0.18); color: #fcd34d; border: 1px solid rgba(245,158,11,0.45); }
 
+  .mode-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  .mode-btn {
+    padding: 11px 14px; border-radius: 10px; font-weight: 700; font-size: 0.86rem;
+    background: var(--card-2); color: var(--muted); border: 1px solid var(--border);
+  }
+  .mode-btn.active-train {
+    background: rgba(167,139,250,0.22); color: #ede9fe; border-color: var(--purple);
+  }
+  .mode-btn.active-inspect {
+    background: rgba(34,197,94,0.2); color: #dcfce7; border-color: var(--ok);
+  }
+
   input[type="text"], input[type="number"], input[type="password"], select {
     width: 100%; padding: 10px 11px; border-radius: 10px;
     border: 1px solid var(--border); background: var(--card-2); color: var(--text); font-size: 0.9rem;
@@ -77,10 +89,9 @@
   .pt {
     text-align: center; padding: 10px 6px; border-radius: 10px;
     background: var(--card-2); border: 1px solid var(--border); font-size: 0.75rem; color: var(--muted);
-    cursor: pointer; user-select: none; transition: border-color 0.15s, background 0.15s;
+    user-select: none;
   }
   .pt.done { border-color: var(--ok); color: var(--ok); background: rgba(34,197,94,0.1); font-weight: 700; }
-  .pt.selected { border-color: var(--accent); color: var(--text); background: rgba(56,189,248,0.16); box-shadow: 0 0 0 1px var(--accent); }
 
   .health-banner {
     display: grid; grid-template-columns: 110px 1fr; gap: 14px; align-items: center;
@@ -154,20 +165,26 @@
   <header>
     <div class="brand">
       <h1>FACTORY PULSE</h1>
-      <span id="transportInfo">Predictive Maintenance · On-Device FFT + K-Means + Agentic AI</span>
+      <span id="transportInfo">Predictive Maintenance · DE → NDE → Driven DE</span>
     </div>
     <div id="statusBadge" class="badge">DISCONNECTED</div>
   </header>
 
   <div id="envNotice" class="notice"></div>
 
-  <!-- 1. CONNECTION & MACHINE PARAMETERS -->
+  <!-- 1. CONNECTION, MODE & MACHINE CONFIG -->
   <div class="card">
-    <h2>1. Probe Connection &amp; Machine Config</h2>
+    <h2>1. Probe Connection, Mode &amp; Machine Config</h2>
     <div class="row">
       <button id="btnConnect" class="btn-connect">Connect Probe</button>
       <button id="btnDisconnect" class="btn-disconnect" disabled>Disconnect</button>
       <button id="btnMute" class="btn-secondary" disabled>🔊 Buzzer: ON</button>
+    </div>
+
+    <!-- SIDE-BY-SIDE MODE SELECTOR -->
+    <div class="mode-bar">
+      <button id="btnModeTrain" class="mode-btn active-train">TRAINING (60s / point)</button>
+      <button id="btnModeInspect" class="mode-btn">INSPECTION (1s / point)</button>
     </div>
 
     <div class="row" style="margin-top: 10px;">
@@ -215,15 +232,15 @@
       </div>
       <div class="field" style="min-width:110px;">
         <label>Point 1</label>
-        <input id="ctP1" type="text" maxlength="15" value="POINT 1" />
+        <input id="ctP1" type="text" maxlength="15" value="MOTOR DE" />
       </div>
       <div class="field" style="min-width:110px;">
         <label>Point 2</label>
-        <input id="ctP2" type="text" maxlength="15" value="POINT 2" />
+        <input id="ctP2" type="text" maxlength="15" value="MOTOR NDE" />
       </div>
       <div class="field" style="min-width:110px;">
         <label>Point 3</label>
-        <input id="ctP3" type="text" maxlength="15" value="POINT 3" />
+        <input id="ctP3" type="text" maxlength="15" value="DRIVEN DE" />
       </div>
       <label style="font-size:0.78rem;color:var(--muted);display:flex;align-items:center;gap:6px;">
         <input id="ctElec" type="checkbox" /> Flux/Elec
@@ -243,22 +260,17 @@
     </div>
   </div>
 
-  <!-- 2. TWO-WAY CALIBRATION & PER-POINT 30x3 BASELINE -->
+  <!-- 2. HEALTHY BASELINE CALIBRATION -->
   <div class="card">
     <h2>
-      2. Healthy Baseline Calibration (30 Samples Per Point)
-      <span id="baselineBadge" class="baseline-pill missing">NO BASELINE (0/30)</span>
+      2. Healthy Baseline Calibration (Training Mode)
+      <span id="baselineBadge" class="baseline-pill missing">NO BASELINE SAVED</span>
     </h2>
-    <p style="font-size:0.78rem;color:var(--muted);margin-bottom:8px;">
-      Click a point below to select where you are standing (e.g. <strong>Pt 1</strong>), take <strong>30 readings</strong> there using <strong>Add Reading (+1)</strong>, then move to the next point and repeat. Holding RESET on the probe keeps your current machine selected.
+    <p id="modeHint" style="font-size:0.78rem;color:var(--muted);margin-bottom:10px;">
+      <strong>TRAINING MODE:</strong> Press <strong>START</strong> once at <strong>DE → NDE → Driven DE</strong>. Each point records for <strong>60 s</strong> and averages 30 samples on the probe. When all 3 points finish, click <strong>Add Reading to Baseline</strong> once to save all 3 points.
     </p>
-    <div class="points" style="margin-bottom:10px;">
-      <div class="pt selected" id="bp-1" data-pt="1">Pt 1: 0/30</div>
-      <div class="pt" id="bp-2" data-pt="2">Pt 2: 0/30</div>
-      <div class="pt" id="bp-3" data-pt="3">Pt 3: 0/30</div>
-    </div>
     <div class="row">
-      <button id="btnSaveBaseline" class="btn-baseline" disabled>Add Current Run to Pt 1 Baseline (+1)</button>
+      <button id="btnSaveBaseline" class="btn-baseline" disabled>Add 3-Point Baseline (0/3 ready)</button>
       <button id="btnExportBaseline" class="btn-secondary" disabled>Export Baselines</button>
       <button id="btnImportBaseline" class="btn-secondary">Import Baselines</button>
       <button id="btnDeleteBaseline" class="btn-disconnect" disabled style="flex:0.6;">Clear</button>
@@ -266,16 +278,16 @@
     </div>
   </div>
 
-  <!-- 3. MEASUREMENT POINTS (SELECTABLE 3-POINT SCAN) -->
+  <!-- 3. MEASUREMENT POINTS (DE -> NDE -> DRIVEN DE) -->
   <div class="card">
     <h2>
-      3. Measurement Points (Tap to Select Active Point)
-      <span id="activePointLabel" style="color:var(--accent);">Selected: Point 1</span>
+      3. Measurement Points (DE → NDE → Driven DE)
+      <span id="activePointLabel" style="color:var(--accent);">Mode: TRAINING (60s)</span>
     </h2>
     <div class="points">
-      <div class="pt selected" id="pt-1" data-pt="1">1. MOTOR DE</div>
-      <div class="pt" id="pt-2" data-pt="2">2. DRIVEN DE</div>
-      <div class="pt" id="pt-3" data-pt="3">3. MOTOR NDE</div>
+      <div class="pt" id="pt-1">1. MOTOR DE</div>
+      <div class="pt" id="pt-2">2. MOTOR NDE</div>
+      <div class="pt" id="pt-3">3. DRIVEN DE</div>
     </div>
   </div>
 
@@ -293,7 +305,7 @@
       <div>
         <div style="font-size:0.95rem;font-weight:700;" id="diagHeadline">No scan analyzed yet</div>
         <div style="font-size:0.78rem;color:var(--muted);margin-top:2px;" id="diagSub">
-          Connect probe, capture a point, or load a saved healthy baseline to activate K-Means deviation scoring.
+          In Training mode, capture all 3 points (60s each) and click save. Switch to Inspection mode for 1s checks.
         </div>
         <div class="fault-list" id="faultList"></div>
       </div>
@@ -472,8 +484,7 @@
 (() => {
   const BAUD = 921600;
   const NUM_POINTS = 3;
-  const TARGET_BASELINE_SAMPLES = 30;
-  const BASELINE_STORAGE_KEY = "factorypulse_baselines_v3";
+  const BASELINE_STORAGE_KEY = "factorypulse_baselines_v4";
   const CUSTOM_TYPES_KEY = "factorypulse_custom_types_v1";
   const AI_CONFIG_KEY = "factorypulse_ai_config_v1";
   const $ = id => document.getElementById(id);
@@ -499,44 +510,20 @@
       endpoint: "http://localhost:11434/v1/chat/completions",
       model: "llama3.1"
     },
-    custom: {
-      endpoint: "",
-      model: ""
-    }
+    custom: { endpoint: "", model: "" }
   };
 
-  // ===================== MACHINE PROFILES (3-POINT) =====================
+  // ===================== MACHINE PROFILES (DE -> NDE -> DRIVEN DE) =====================
   const MACHINE_PROFILES = {
-    motor: {
-      label: "Induction Motor",
-      points: ["MOTOR DE", "DRIVEN DE", "MOTOR NDE"],
-      checkElectrical: true
-    },
-    pump: {
-      label: "Centrifugal Pump",
-      points: ["PUMP DE", "SEAL HSG", "MOTOR DE"],
-      checkElectrical: false
-    },
-    gearbox: {
-      label: "Gearbox / Bearing",
-      points: ["INPUT BRG", "GEAR MESH", "OUTPUT BRG"],
-      checkElectrical: false
-    },
-    compressor: {
-      label: "Compressor",
-      points: ["HEAD TEMP", "CRANKCASE", "MOTOR DE"],
-      checkElectrical: true
-    },
-    generic: {
-      label: "Generic Rotating",
-      points: ["POINT 1", "POINT 2", "POINT 3"],
-      checkElectrical: false
-    }
+    motor:      { label: "Induction Motor",    points: ["MOTOR DE", "MOTOR NDE", "DRIVEN DE"], checkElectrical: true },
+    pump:       { label: "Centrifugal Pump",   points: ["PUMP DE", "MOTOR DE", "SEAL HSG"],    checkElectrical: false },
+    gearbox:    { label: "Gearbox / Bearing",  points: ["INPUT BRG", "OUTPUT BRG", "GEAR MESH"], checkElectrical: false },
+    compressor: { label: "Compressor",         points: ["HEAD TEMP", "MOTOR DE", "CRANKCASE"], checkElectrical: true },
+    generic:    { label: "Generic Rotating",   points: ["POINT 1", "POINT 2", "POINT 3"],      checkElectrical: false }
   };
 
   function getActiveProfile() {
-    const val = $("machineType").value;
-    return MACHINE_PROFILES[val] || MACHINE_PROFILES.generic;
+    return MACHINE_PROFILES[$("machineType").value] || MACHINE_PROFILES.generic;
   }
 
   function applyProfilePointsToUI() {
@@ -545,7 +532,6 @@
       const el = $("pt-" + (i + 1));
       if (el) el.textContent = `${i + 1}. ${prof.points[i]}`;
     }
-    updateSelectedPointUI();
   }
 
   function loadCustomTypes() {
@@ -572,31 +558,28 @@
   let currentBegin = null;
   let capturedScans = [];
   let currentRunPoints = {};
-  let latestPointReading = null;
-  let selectedPointIdx = 1;
   let baselines = loadBaselines();
   let isMuted = false;
+  let activeMode = "BASE"; // "BASE" = Training (60s), "INSPECT" = Inspection (1s)
 
-  function updateSelectedPointUI() {
-    const prof = getActiveProfile();
-    for (let i = 1; i <= NUM_POINTS; i++) {
-      $("pt-" + i).classList.toggle("selected", i === selectedPointIdx);
-      $("bp-" + i).classList.toggle("selected", i === selectedPointIdx);
+  // ===================== MODE SWITCHER =====================
+  function setMode(mode, notifyProbe = true) {
+    activeMode = mode === "INSPECT" ? "INSPECT" : "BASE";
+    const isTrain = activeMode === "BASE";
+    $("btnModeTrain").className = isTrain ? "mode-btn active-train" : "mode-btn";
+    $("btnModeInspect").className = isTrain ? "mode-btn" : "mode-btn active-inspect";
+    $("activePointLabel").textContent = isTrain ? "Mode: TRAINING (60s)" : "Mode: INSPECTION (1s)";
+    $("modeHint").innerHTML = isTrain
+      ? "<strong>TRAINING MODE:</strong> Press <strong>START</strong> once at <strong>DE → NDE → Driven DE</strong>. Each point records for <strong>60 s</strong> (30 averaged blocks). When all 3 finish, click <strong>Add 3-Point Baseline</strong> once to save."
+      : "<strong>INSPECTION MODE:</strong> Press <strong>START</strong> at <strong>DE → NDE → Driven DE</strong>. Each point records a fast <strong>1 s</strong> window and scores against your saved healthy baseline.";
+    refreshBaselineUI();
+    if (notifyProbe && transport) {
+      sendLine(isTrain ? "MODE BASE" : "MODE INSPECT");
+      log(`TX: MODE ${activeMode}`);
     }
-    const label = prof.points[selectedPointIdx - 1] || `Point ${selectedPointIdx}`;
-    $("activePointLabel").textContent = `Selected: Pt ${selectedPointIdx} (${label})`;
-    $("btnSaveBaseline").textContent = `Add Reading to Pt ${selectedPointIdx} Baseline (+1)`;
-    $("btnSaveBaseline").disabled = !latestPointReading;
   }
 
-  function selectPoint(idx) {
-    if (idx < 1 || idx > NUM_POINTS) return;
-    selectedPointIdx = idx;
-    updateSelectedPointUI();
-    log(`Selected active point: Pt ${idx} (${getActiveProfile().points[idx - 1]})`);
-  }
-
-  // ===================== LOCAL STORAGE BASELINES (30 PER POINT) =====================
+  // ===================== LOCAL STORAGE BASELINES =====================
   function loadBaselines() {
     try { return JSON.parse(localStorage.getItem(BASELINE_STORAGE_KEY) || "{}"); }
     catch { return {}; }
@@ -610,41 +593,6 @@
     return $("machineInput").value.trim() || "Motor_01";
   }
 
-  function getBaselineCounts(b) {
-    const counts = [0, 0, 0];
-    if (!b || !b.points) return counts;
-    for (let i = 1; i <= NUM_POINTS; i++) {
-      counts[i - 1] = b.points[i]?.sampleCount || (b.points[i] ? 1 : 0);
-    }
-    return counts;
-  }
-
-  function mergeAveragePoint(existing, nextPt) {
-    if (!existing) {
-      return { ...nextPt, sampleCount: 1 };
-    }
-    const n = existing.sampleCount || 1;
-    const avg = (a, b) => ((a ?? 0) * n + (b ?? 0)) / (n + 1);
-    const avgArr = (a, b) => {
-      if (!Array.isArray(a) || !Array.isArray(b)) return b || a;
-      return b.map((v, idx) => avg(a[idx], v));
-    };
-    return {
-      name: nextPt.name,
-      vector: avgArr(existing.vector, nextPt.vector),
-      vib1x: avg(existing.vib1x, nextPt.vib1x),
-      vib2x: avg(existing.vib2x, nextPt.vib2x),
-      vibHF: avg(existing.vibHF, nextPt.vibHF),
-      vibKurtMax: avg(existing.vibKurtMax, nextPt.vibKurtMax),
-      micDbfs: avg(existing.micDbfs, nextPt.micDbfs),
-      hall1xLine: avg(existing.hall1xLine, nextPt.hall1xLine),
-      hall2xLine: avg(existing.hall2xLine, nextPt.hall2xLine),
-      irC: (existing.irC !== null && nextPt.irC !== null) ? avg(existing.irC, nextPt.irC) : (nextPt.irC ?? existing.irC),
-      vibCompact: avgArr(existing.vibCompact, nextPt.vibCompact),
-      sampleCount: n + 1
-    };
-  }
-
   function refreshSavedMachinesDropdown() {
     const sel = $("savedMachinesSel");
     const prev = sel.value;
@@ -652,11 +600,10 @@
     sel.innerHTML = '<option value="">-- Select saved machine --</option>';
     for (const name of names) {
       const b = baselines[name];
-      const counts = getBaselineCounts(b);
-      const minC = Math.min(...counts);
+      const cnt = b && b.points ? Object.keys(b.points).length : 0;
       const opt = document.createElement("option");
       opt.value = name;
-      opt.textContent = `${name} (${minC}/${TARGET_BASELINE_SAMPLES} samples · ${b.rpm || 1440} RPM)`;
+      opt.textContent = `${name} (${cnt}/${NUM_POINTS} pts · ${b.rpm || 1440} RPM)`;
       sel.appendChild(opt);
     }
     if (prev && baselines[prev]) sel.value = prev;
@@ -666,32 +613,24 @@
   function refreshBaselineUI() {
     const m = currentMachine();
     const b = baselines[m];
-    const counts = getBaselineCounts(b);
-    const minC = Math.min(...counts);
     const pill = $("baselineBadge");
-
-    for (let i = 1; i <= NUM_POINTS; i++) {
-      const el = $("bp-" + i);
-      const c = counts[i - 1];
-      el.textContent = `Pt ${i}: ${c}/${TARGET_BASELINE_SAMPLES}`;
-      el.classList.toggle("done", c >= TARGET_BASELINE_SAMPLES);
-    }
-
-    if (b && minC >= TARGET_BASELINE_SAMPLES) {
-      pill.textContent = `BASELINE READY (${TARGET_BASELINE_SAMPLES}/${TARGET_BASELINE_SAMPLES} × 3)`;
+    if (b && b.points && Object.keys(b.points).length === NUM_POINTS) {
+      pill.textContent = `BASELINE READY (${NUM_POINTS}/${NUM_POINTS} PTS)`;
       pill.className = "baseline-pill ready";
       $("btnDeleteBaseline").disabled = false;
-    } else if (b && Math.max(...counts) > 0) {
-      pill.textContent = `COLLECTING (${minC}/${TARGET_BASELINE_SAMPLES})`;
+    } else if (b && b.points && Object.keys(b.points).length > 0) {
+      pill.textContent = `PARTIAL (${Object.keys(b.points).length}/${NUM_POINTS} PTS)`;
       pill.className = "baseline-pill missing";
       $("btnDeleteBaseline").disabled = false;
     } else {
-      pill.textContent = `NO BASELINE (0/${TARGET_BASELINE_SAMPLES})`;
+      pill.textContent = `NO BASELINE FOR ${m.toUpperCase()}`;
       pill.className = "baseline-pill missing";
       $("btnDeleteBaseline").disabled = true;
     }
+    const readyPts = Object.keys(currentRunPoints).length;
+    $("btnSaveBaseline").textContent = `Add 3-Point Baseline (${readyPts}/${NUM_POINTS} ready)`;
+    $("btnSaveBaseline").disabled = !(activeMode === "BASE" && readyPts === NUM_POINTS);
     $("btnExportBaseline").disabled = Object.keys(baselines).length === 0;
-    $("btnSaveBaseline").disabled = !latestPointReading;
   }
 
   function loadSavedMachine(name) {
@@ -707,25 +646,24 @@
 
     currentRunPoints = {};
     for (let i = 1; i <= NUM_POINTS; i++) $("pt-" + i).classList.remove("done");
+    // Auto-switch to Inspection mode when loading a saved healthy baseline
+    setMode("INSPECT", false);
     refreshBaselineUI();
 
-    const minC = Math.min(...getBaselineCounts(b));
-    const ready = minC >= TARGET_BASELINE_SAMPLES;
     const badge = $("diagBadge");
-    badge.textContent = ready ? "BASELINE READY" : `BASELINE ${minC}/${TARGET_BASELINE_SAMPLES}`;
-    badge.className = ready ? "badge healthy" : "badge watch";
+    badge.textContent = "BASELINE LOADED";
+    badge.className = "badge healthy";
     $("healthScore").textContent = "--";
-    $("scoreRing").style.borderColor = ready ? "var(--ok)" : "var(--accent)";
-    $("diagHeadline").textContent = ready
-      ? `Loaded healthy baseline for ${name} (30/30 × 3)`
-      : `Loaded partial baseline for ${name} (${minC}/${TARGET_BASELINE_SAMPLES} samples)`;
-    $("diagSub").textContent = ready
-      ? `Reference centroid ready (${b.rpm || 1440} RPM · ${b.lineFreq || 50} Hz). Press START on the probe for routine 3-point checks.`
-      : `Select a point and keep adding healthy readings until all 3 points reach ${TARGET_BASELINE_SAMPLES}/${TARGET_BASELINE_SAMPLES}.`;
+    $("scoreRing").style.borderColor = "var(--ok)";
+    $("diagHeadline").textContent = `Loaded healthy baseline for ${name}`;
+    $("diagSub").textContent = `Switched to INSPECTION (1s) mode. Press START on the probe (DE → NDE → Driven DE).`;
     $("faultList").innerHTML = "";
-    log(`Loaded baseline for ${name} (min ${minC}/${TARGET_BASELINE_SAMPLES} samples)`);
+    log(`Loaded baseline for ${name} -> switched to INSPECTION (1s) mode`);
 
-    if (transport) syncMachineToProbe();
+    if (transport) {
+      syncMachineToProbe();
+      sendLine("MODE INSPECT");
+    }
   }
 
   // ===================== UI HELPERS =====================
@@ -747,7 +685,7 @@
     const badge = $("statusBadge");
     badge.textContent = isConn ? "CONNECTED" : "DISCONNECTED";
     badge.className = isConn ? "badge connected" : "badge";
-    $("transportInfo").textContent = isConn ? `Connected via ${modeLabel} · On-Device FFT + K-Means + Agentic AI` : "Predictive Maintenance · On-Device FFT + K-Means + Agentic AI";
+    $("transportInfo").textContent = isConn ? `Connected via ${modeLabel} · DE → NDE → Driven DE` : "Predictive Maintenance · DE → NDE → Driven DE";
     $("btnConnect").disabled = isConn;
     $("btnDisconnect").disabled = !isConn;
     $("btnSetMachine").disabled = !isConn;
@@ -773,10 +711,7 @@
     a.style.display = "none";
     document.body.appendChild(a);
     a.click();
-    setTimeout(() => {
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    }, 1500);
+    setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 1500);
   }
 
   if (!window.isSecureContext) {
@@ -804,10 +739,7 @@
       let bit = n >> 1;
       for (; j & bit; bit >>= 1) j ^= bit;
       j ^= bit;
-      if (i < j) {
-        [re[i], re[j]] = [re[j], re[i]];
-        [im[i], im[j]] = [im[j], im[i]];
-      }
+      if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; }
     }
     for (let len = 2; len <= n; len <<= 1) {
       const ang = -2 * Math.PI / len;
@@ -822,8 +754,7 @@
           re[i + j] = uRe + vRe; im[i + j] = uIm + vIm;
           re[i + j + half] = uRe - vRe; im[i + j + half] = uIm - vIm;
           const nxtRe = wRe * wlenRe - wIm * wlenIm;
-          wIm = wRe * wlenIm + wIm * wlenRe;
-          wRe = nxtRe;
+          wIm = wRe * wlenIm + wIm * wlenRe; wRe = nxtRe;
         }
       }
     }
@@ -831,37 +762,27 @@
 
   function computeSingleSidedFFT(signal, fs, targetN) {
     const N = targetN || nextPow2(signal.length);
-    const re = new Float64Array(N);
-    const im = new Float64Array(N);
+    const re = new Float64Array(N), im = new Float64Array(N);
     const len = Math.min(signal.length, N);
     let mean = 0;
     for (let i = 0; i < len; i++) mean += signal[i];
     mean /= (len || 1);
-
     let winSum = 0;
     for (let i = 0; i < len; i++) {
       const w = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (len - 1 || 1)));
-      re[i] = (signal[i] - mean) * w;
-      winSum += w;
+      re[i] = (signal[i] - mean) * w; winSum += w;
     }
     fftRadix2(re, im);
-    const bins = N >> 1;
-    const mag = new Float32Array(bins);
-    const norm = 2.0 / (winSum || 1);
-    for (let k = 0; k < bins; k++) {
-      mag[k] = Math.hypot(re[k], im[k]) * norm;
-    }
+    const bins = N >> 1, mag = new Float32Array(bins), norm = 2.0 / (winSum || 1);
+    for (let k = 0; k < bins; k++) mag[k] = Math.hypot(re[k], im[k]) * norm;
     return { mag, df: fs / N, fs, bins };
   }
 
   function computeWelchFFT(signal, fs, segN = 2048) {
-    const hop = segN >> 1;
-    const bins = segN >> 1;
-    const acc = new Float64Array(bins);
+    const hop = segN >> 1, bins = segN >> 1, acc = new Float64Array(bins);
     let count = 0;
     for (let start = 0; start + segN <= signal.length; start += hop) {
-      const seg = signal.subarray(start, start + segN);
-      const spec = computeSingleSidedFFT(seg, fs, segN);
+      const spec = computeSingleSidedFFT(signal.subarray(start, start + segN), fs, segN);
       for (let k = 0; k < bins; k++) acc[k] += spec.mag[k];
       count++;
     }
@@ -889,18 +810,15 @@
   }
 
   function decodeInt16Base64(b64) {
-    const bin = atob(b64);
-    const bytes = new Uint8Array(bin.length);
+    const bin = atob(b64), bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     return new Int16Array(bytes.buffer);
   }
 
   function compressSpectrum(mag, outBins = 160) {
-    const out = new Array(outBins).fill(0);
-    const step = mag.length / outBins;
+    const out = new Array(outBins).fill(0), step = mag.length / outBins;
     for (let i = 0; i < outBins; i++) {
-      const a = Math.floor(i * step);
-      const b = Math.max(a + 1, Math.floor((i + 1) * step));
+      const a = Math.floor(i * step), b = Math.max(a + 1, Math.floor((i + 1) * step));
       let m = 0;
       for (let k = a; k < b && k < mag.length; k++) if (mag[k] > m) m = mag[k];
       out[i] = Number(m.toFixed(5));
@@ -911,10 +829,7 @@
   function extractFeaturesAndSpectra(loc) {
     const rpm = Math.max(300, Number($("rpmInput").value) || 1440);
     const fLine = Math.max(40, Number($("lineFreqInput").value) || 50);
-    const f1x = rpm / 60;
-    const f2x = f1x * 2;
-    const f3x = f1x * 3;
-    const tol = Math.max(1.8, f1x * 0.12);
+    const f1x = rpm / 60, f2x = f1x * 2, f3x = f1x * 3, tol = Math.max(1.8, f1x * 0.12);
 
     const out = {
       rpm, fLine, f1x,
@@ -923,6 +838,7 @@
       micDbfs: loc.mic_dbfs ?? null, micDomFreq: null, micHF: 0,
       hallRmsTot: null, hall1xLine: 0, hall2xLine: 0,
       irC: loc.ir_temp_c ?? null,
+      avgSamples: loc.avg_samples || 1,
       spectra: {}, raw: {}
     };
 
@@ -931,11 +847,9 @@
       const axes = loc.vib.axes || 3, scale = loc.vib.scale || 0.0039, fs = loc.vib.fs || 3200;
       const n = Math.floor(arr.length / axes);
       out.raw.vib = { arr, axes, scale, n, fs };
-
       const mean = [0, 0, 0];
       for (let i = 0; i < n; i++) for (let a = 0; a < axes; a++) mean[a] += arr[i * axes + a] * scale;
       for (let a = 0; a < axes; a++) mean[a] /= n;
-
       const magSig = new Float32Array(n);
       for (let i = 0; i < n; i++) {
         let s = 0;
@@ -943,17 +857,13 @@
         magSig[i] = Math.sqrt(s);
       }
       const spec = computeSingleSidedFFT(magSig, fs, 4096);
-      out.spectra.vib = spec;
-      out.vibCompact = compressSpectrum(spec.mag, 160);
-
+      out.spectra.vib = spec; out.vibCompact = compressSpectrum(spec.mag, 160);
       const dom = peakInBand(spec, 5, fs / 2);
-      out.vibDomFreq = dom.freq;
-      out.vibDomAmp = dom.amp;
+      out.vibDomFreq = dom.freq; out.vibDomAmp = dom.amp;
       out.vib1x = peakInBand(spec, f1x - tol, f1x + tol).amp;
       out.vib2x = peakInBand(spec, f2x - tol, f2x + tol).amp;
       out.vib3x = peakInBand(spec, f3x - tol, f3x + tol).amp;
       out.vibHF = bandEnergy(spec, 500, Math.min(1500, fs / 2));
-
       if (loc.vib_rms_g) out.vibRmsTot = Math.hypot(loc.vib_rms_g[0] || 0, loc.vib_rms_g[1] || 0, loc.vib_rms_g[2] || 0);
       if (loc.vib_peak_g) out.vibPeakMax = Math.max(...loc.vib_peak_g.map(v => v || 0));
       if (loc.vib_kurtosis) out.vibKurtMax = Math.max(...loc.vib_kurtosis.map(v => v || 0));
@@ -965,12 +875,10 @@
       const sig = new Float32Array(arr.length);
       for (let i = 0; i < arr.length; i++) sig[i] = arr[i] * scale;
       out.raw.mic = { arr, axes: 1, scale, n: arr.length, fs };
-
       const spec = computeWelchFFT(sig, fs, 2048);
       out.spectra.mic = spec;
       const dom = peakInBand(spec, 40, fs / 2);
-      out.micDomFreq = dom.freq;
-      out.micHF = bandEnergy(spec, 2000, Math.min(7500, fs / 2));
+      out.micDomFreq = dom.freq; out.micHF = bandEnergy(spec, 2000, Math.min(7500, fs / 2));
     }
 
     if (loc.hall && loc.hall.data) {
@@ -978,11 +886,9 @@
       const axes = loc.hall.axes || 3, scale = loc.hall.scale || 0.098, fs = loc.hall.fs || 500;
       const n = Math.floor(arr.length / axes);
       out.raw.hall = { arr, axes, scale, n, fs };
-
       const mean = [0, 0, 0];
       for (let i = 0; i < n; i++) for (let a = 0; a < axes; a++) mean[a] += arr[i * axes + a] * scale;
       for (let a = 0; a < axes; a++) mean[a] /= n;
-
       const magSig = new Float32Array(n);
       for (let i = 0; i < n; i++) {
         let s = 0;
@@ -997,15 +903,8 @@
     }
 
     out.vector = [
-      out.vibRmsTot ?? 0,
-      out.vibKurtMax ?? 3,
-      out.vib1x ?? 0,
-      out.vib2x ?? 0,
-      out.vibHF ?? 0,
-      (out.micDbfs ?? -60) + 60,
-      out.hall1xLine ?? 0,
-      out.hall2xLine ?? 0,
-      out.irC ?? 30
+      out.vibRmsTot ?? 0, out.vibKurtMax ?? 3, out.vib1x ?? 0, out.vib2x ?? 0, out.vibHF ?? 0,
+      (out.micDbfs ?? -60) + 60, out.hall1xLine ?? 0, out.hall2xLine ?? 0, out.irC ?? 30
     ];
     return out;
   }
@@ -1020,48 +919,38 @@
 
     if (!basePt) {
       return {
-        hasBaseline: false,
-        score: null,
-        distance: null,
-        status: "NO BASELINE",
+        hasBaseline: false, score: null, distance: null,
+        status: activeMode === "BASE" ? "TRAINING" : "NO BASELINE",
         badgeClass: "watch",
-        headline: "Baseline not recorded for this point yet",
-        sub: `Collect ${TARGET_BASELINE_SAMPLES} healthy readings for Pt ${pointIdx} using 'Add Reading (+1)'.`,
+        headline: activeMode === "BASE"
+          ? `Captured ${feat.avgSamples}-sample healthy average for Pt ${pointIdx}`
+          : "Baseline not recorded for this machine yet",
+        sub: activeMode === "BASE"
+          ? "Finish all 3 points (DE → NDE → Driven DE), then click 'Add 3-Point Baseline'."
+          : "Switch to TRAINING (60s) mode, scan all 3 points, and save the healthy baseline.",
         faults: [{ title: "Reference Mode", detail: `Showing live FFT features for ${prof.label}.`, level: "ok" }]
       };
     }
 
-    const bv = basePt.vector;
-    const v = feat.vector;
+    const bv = basePt.vector, v = feat.vector;
     const scales = [
-      Math.max(0.03, bv[0] * 0.35),
-      Math.max(0.8,  bv[1] * 0.30),
-      Math.max(0.015, bv[2] * 0.45),
-      Math.max(0.012, bv[3] * 0.45),
-      Math.max(0.04, bv[4] * 0.40),
-      6.0,
-      Math.max(0.08, bv[6] * 0.50),
-      Math.max(0.08, bv[7] * 0.50),
-      8.0
+      Math.max(0.03, bv[0] * 0.35), Math.max(0.8, bv[1] * 0.30), Math.max(0.015, bv[2] * 0.45),
+      Math.max(0.012, bv[3] * 0.45), Math.max(0.04, bv[4] * 0.40), 6.0,
+      Math.max(0.08, bv[6] * 0.50), Math.max(0.08, bv[7] * 0.50), 8.0
     ];
     const weights = [1.4, 1.0, 1.3, 1.2, 1.3, 0.8, prof.checkElectrical ? 1.0 : 0.3, prof.checkElectrical ? 1.0 : 0.3, 1.2];
     let sumSq = 0, wSum = 0;
     for (let i = 0; i < v.length; i++) {
       const z = (v[i] - bv[i]) / scales[i];
-      sumSq += weights[i] * z * z;
-      wSum += weights[i];
+      sumSq += weights[i] * z * z; wSum += weights[i];
     }
     const dist = Math.sqrt(sumSq / wSum);
     const score = Math.max(0, Math.min(100, Math.round(100 * Math.exp(-0.22 * Math.max(0, dist - 0.35) ** 1.7))));
 
     let status = "HEALTHY", badgeClass = "healthy", headline = "Operating inside healthy baseline cluster";
-    if (dist >= 2.6 || score < 45) {
-      status = "CRITICAL"; badgeClass = "critical"; headline = "Severe deviation from healthy cluster detected";
-    } else if (dist >= 1.75 || score < 68) {
-      status = "WARNING"; badgeClass = "warning"; headline = "Significant fault signature emerging";
-    } else if (dist >= 1.15 || score < 85) {
-      status = "WATCH"; badgeClass = "watch"; headline = "Minor drift from healthy baseline";
-    }
+    if (dist >= 2.6 || score < 45) { status = "CRITICAL"; badgeClass = "critical"; headline = "Severe deviation from healthy cluster detected"; }
+    else if (dist >= 1.75 || score < 68) { status = "WARNING"; badgeClass = "warning"; headline = "Significant fault signature emerging"; }
+    else if (dist >= 1.15 || score < 85) { status = "WATCH"; badgeClass = "watch"; headline = "Minor drift from healthy baseline"; }
 
     const r1x = feat.vib1x / Math.max(0.005, basePt.vib1x || 0.005);
     const r2x = feat.vib2x / Math.max(0.005, basePt.vib2x || 0.005);
@@ -1072,160 +961,90 @@
     const rFlux100 = feat.hall2xLine / Math.max(0.02, basePt.hall2xLine || 0.02);
     const dTemp = (feat.irC !== null && basePt.irC !== null) ? (feat.irC - basePt.irC) : 0;
 
-    if (r1x > 1.8 && (feat.vib1x - basePt.vib1x) > 0.015) {
-      faults.push({
-        title: "Rotor Unbalance (1X RPM Peak)",
-        detail: `1X (${feat.f1x.toFixed(1)} Hz) is ${r1x.toFixed(1)}× baseline. Check rotating balance or buildup.`,
-        level: r1x > 2.8 ? "err" : "warn"
-      });
-    }
-    if (r2x > 1.8 && (feat.vib2x - basePt.vib2x) > 0.012) {
-      faults.push({
-        title: "Shaft Misalignment / Looseness (2X RPM)",
-        detail: `2X (${(feat.f1x * 2).toFixed(1)} Hz) is ${r2x.toFixed(1)}× baseline. Inspect coupling alignment and mounting bolts.`,
-        level: r2x > 2.8 ? "err" : "warn"
-      });
-    }
-    if ((rHF > 1.8 && dKurt > 0.8) || (dKurt > 2.0) || (rHF > 2.2 && dMic > 4.5)) {
-      faults.push({
-        title: "Bearing Wear / Early Lubrication Fault",
-        detail: `High-freq energy ${rHF.toFixed(1)}× baseline, kurtosis +${dKurt.toFixed(2)}, acoustic ${dMic >= 0 ? "+" : ""}${dMic.toFixed(1)} dB.`,
-        level: (rHF > 2.6 || dKurt > 2.5) ? "err" : "warn"
-      });
-    }
-    if (prof.checkElectrical && (rFlux50 > 2.0 || rFlux100 > 2.0)) {
-      faults.push({
-        title: "Electrical / Winding / Rotor Bar Anomaly",
-        detail: `Magnetic flux harmonics elevated (${feat.fLine} Hz: ${rFlux50.toFixed(1)}×, ${feat.fLine * 2} Hz: ${rFlux100.toFixed(1)}× baseline).`,
-        level: (rFlux50 > 3.0 || rFlux100 > 3.0) ? "err" : "warn"
-      });
-    }
-    if (dTemp > 12) {
-      faults.push({
-        title: "Overheating / Thermal Rise",
-        detail: `Object temp is +${dTemp.toFixed(1)} °C above healthy baseline (${fmt(feat.irC, 1)} °C).`,
-        level: dTemp > 22 ? "err" : "warn"
-      });
-    }
-    if (faults.length === 0) {
-      if (dist >= 1.15) {
-        faults.push({
-          title: "General Deviation Outside Baseline Cluster",
-          detail: "Combined multi-sensor energy shifted, though no single harmonic crossed a fault rule yet. Monitor closely.",
-          level: "warn"
-        });
-      } else {
-        faults.push({
-          title: "All Signatures Normal",
-          detail: "Vibration, acoustic, magnetic flux, and temperature sit close to the healthy reference centroid.",
-          level: "ok"
-        });
-      }
-    }
+    if (r1x > 1.8 && (feat.vib1x - basePt.vib1x) > 0.015)
+      faults.push({ title: "Rotor Unbalance (1X RPM Peak)", detail: `1X (${feat.f1x.toFixed(1)} Hz) is ${r1x.toFixed(1)}× baseline.`, level: r1x > 2.8 ? "err" : "warn" });
+    if (r2x > 1.8 && (feat.vib2x - basePt.vib2x) > 0.012)
+      faults.push({ title: "Shaft Misalignment / Looseness (2X RPM)", detail: `2X (${(feat.f1x * 2).toFixed(1)} Hz) is ${r2x.toFixed(1)}× baseline.`, level: r2x > 2.8 ? "err" : "warn" });
+    if ((rHF > 1.8 && dKurt > 0.8) || (dKurt > 2.0) || (rHF > 2.2 && dMic > 4.5))
+      faults.push({ title: "Bearing Wear / Early Lubrication Fault", detail: `HF ${rHF.toFixed(1)}× baseline, kurtosis +${dKurt.toFixed(2)}, mic ${dMic >= 0 ? "+" : ""}${dMic.toFixed(1)} dB.`, level: (rHF > 2.6 || dKurt > 2.5) ? "err" : "warn" });
+    if (prof.checkElectrical && (rFlux50 > 2.0 || rFlux100 > 2.0))
+      faults.push({ title: "Electrical / Winding / Rotor Bar Anomaly", detail: `Flux harmonics (${feat.fLine} Hz: ${rFlux50.toFixed(1)}×, ${feat.fLine * 2} Hz: ${rFlux100.toFixed(1)}×).`, level: (rFlux50 > 3.0 || rFlux100 > 3.0) ? "err" : "warn" });
+    if (dTemp > 12)
+      faults.push({ title: "Overheating / Thermal Rise", detail: `Object temp +${dTemp.toFixed(1)} °C above baseline (${fmt(feat.irC, 1)} °C).`, level: dTemp > 22 ? "err" : "warn" });
+    if (faults.length === 0)
+      faults.push(dist >= 1.15
+        ? { title: "General Deviation Outside Baseline Cluster", detail: "Combined energy shifted slightly. Monitor closely.", level: "warn" }
+        : { title: "All Signatures Normal", detail: "All sensors sit close to the healthy baseline centroid.", level: "ok" });
 
-    const cnt = basePt.sampleCount || 1;
-    const tag = cnt < TARGET_BASELINE_SAMPLES ? ` [baseline ${cnt}/${TARGET_BASELINE_SAMPLES}]` : "";
     return {
       hasBaseline: true, score, distance: dist, status, badgeClass, headline,
-      sub: `K-Means distance: ${dist.toFixed(2)}${tag} (Healthy < 1.15 · Warning ≥ 1.75 · Critical ≥ 2.60)`,
+      sub: `K-Means distance: ${dist.toFixed(2)} (Healthy < 1.15 · Warning ≥ 1.75 · Critical ≥ 2.60)`,
       faults
     };
   }
 
-  // ===================== PLOTTING (FFT + RAW) =====================
+  // ===================== PLOTTING =====================
   function drawSpectrum(canvasId, spec, baselineCompact, markers = [], color = "#38bdf8") {
-    const canvas = $(canvasId);
-    const ctx = canvas.getContext("2d");
-    const W = canvas.width, H = canvas.height;
+    const canvas = $(canvasId), ctx = canvas.getContext("2d"), W = canvas.width, H = canvas.height;
     ctx.clearRect(0, 0, W, H);
     if (!spec || !spec.mag) return;
-
     const maxF = spec.fs / 2;
     let maxV = 1e-6;
     for (let k = 1; k < spec.bins; k++) if (spec.mag[k] > maxV) maxV = spec.mag[k];
-    if (baselineCompact) {
-      for (let i = 0; i < baselineCompact.length; i++) if (baselineCompact[i] > maxV) maxV = baselineCompact[i];
-    }
+    if (baselineCompact) for (let i = 0; i < baselineCompact.length; i++) if (baselineCompact[i] > maxV) maxV = baselineCompact[i];
 
-    ctx.strokeStyle = "#1a2333";
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = "#1a2333"; ctx.lineWidth = 1;
     for (let g = 1; g <= 4; g++) {
       const gx = (g / 4) * W;
       ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H - 16); ctx.stroke();
-      ctx.fillStyle = "#64748b";
-      ctx.font = "10px sans-serif";
+      ctx.fillStyle = "#64748b"; ctx.font = "10px sans-serif";
       ctx.fillText(`${Math.round((g / 4) * maxF)} Hz`, gx - 36, H - 4);
     }
-
     markers.forEach(m => {
       if (m.freq <= 0 || m.freq >= maxF) return;
       const mx = (m.freq / maxF) * W;
-      ctx.strokeStyle = m.color || "rgba(245,158,11,0.55)";
-      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = m.color || "rgba(245,158,11,0.55)"; ctx.setLineDash([4, 3]);
       ctx.beginPath(); ctx.moveTo(mx, 0); ctx.lineTo(mx, H - 16); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = m.color || "#fcd34d";
-      ctx.font = "bold 10px sans-serif";
+      ctx.setLineDash([]); ctx.fillStyle = m.color || "#fcd34d"; ctx.font = "bold 10px sans-serif";
       ctx.fillText(m.label, Math.min(W - 26, mx + 3), 12);
     });
-
     if (baselineCompact && baselineCompact.length > 1) {
-      ctx.strokeStyle = "rgba(167,139,250,0.75)";
-      ctx.lineWidth = 1.4;
-      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = "rgba(167,139,250,0.75)"; ctx.lineWidth = 1.4; ctx.setLineDash([5, 4]);
       ctx.beginPath();
       for (let i = 0; i < baselineCompact.length; i++) {
         const x = (i / (baselineCompact.length - 1)) * W;
         const y = (H - 18) - (baselineCompact[i] / maxV) * (H - 28);
         if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       }
-      ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.stroke(); ctx.setLineDash([]);
     }
-
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
+    ctx.strokeStyle = color; ctx.lineWidth = 1.6; ctx.beginPath();
     const step = Math.max(1, Math.floor(spec.bins / W));
     for (let k = 1; k < spec.bins; k += step) {
       let peak = spec.mag[k];
       for (let s = 1; s < step && k + s < spec.bins; s++) if (spec.mag[k + s] > peak) peak = spec.mag[k + s];
-      const x = (k / spec.bins) * W;
-      const y = (H - 18) - (peak / maxV) * (H - 28);
+      const x = (k / spec.bins) * W, y = (H - 18) - (peak / maxV) * (H - 28);
       if (k === 1) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     }
     ctx.stroke();
   }
 
   function drawMultiAxis(canvasId, int16Arr, axes, scale) {
-    const canvas = $(canvasId);
-    const ctx = canvas.getContext("2d");
-    const W = canvas.width, H = canvas.height;
+    const canvas = $(canvasId), ctx = canvas.getContext("2d"), W = canvas.width, H = canvas.height;
     ctx.clearRect(0, 0, W, H);
-    ctx.strokeStyle = "#1e293b";
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = "#1e293b"; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2); ctx.stroke();
     if (!int16Arr || int16Arr.length === 0) return;
-
-    const totalSamples = Math.floor(int16Arr.length / axes);
-    const step = Math.max(1, Math.floor(totalSamples / W));
+    const totalSamples = Math.floor(int16Arr.length / axes), step = Math.max(1, Math.floor(totalSamples / W));
     const colors = ["#38bdf8", "#f59e0b", "#22c55e"];
     let maxAbs = 1e-6;
-    for (let i = 0; i < int16Arr.length; i += step * axes) {
-      for (let a = 0; a < axes; a++) {
-        const v = Math.abs(int16Arr[i + a] * scale);
-        if (v > maxAbs) maxAbs = v;
-      }
-    }
+    for (let i = 0; i < int16Arr.length; i += step * axes)
+      for (let a = 0; a < axes; a++) { const v = Math.abs(int16Arr[i + a] * scale); if (v > maxAbs) maxAbs = v; }
     for (let a = 0; a < axes; a++) {
-      ctx.strokeStyle = colors[a % colors.length];
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
+      ctx.strokeStyle = colors[a % colors.length]; ctx.lineWidth = 1.4; ctx.beginPath();
       let first = true;
       for (let s = 0; s < totalSamples; s += step) {
-        const x = (s / totalSamples) * W;
-        const val = int16Arr[s * axes + a] * scale;
-        const y = H / 2 - (val / maxAbs) * (H * 0.42);
+        const x = (s / totalSamples) * W, y = H / 2 - ((int16Arr[s * axes + a] * scale) / maxAbs) * (H * 0.42);
         if (first) { ctx.moveTo(x, y); first = false; } else ctx.lineTo(x, y);
       }
       ctx.stroke();
@@ -1234,48 +1053,39 @@
 
   // ===================== DASHBOARD RENDER =====================
   function updateDashboard(loc) {
-    const targetIdx = selectedPointIdx;
+    const idx = loc.index;
     const feat = extractFeaturesAndSpectra(loc);
-    const diag = diagnosePoint(targetIdx, feat);
+    const diag = diagnosePoint(idx, feat);
     const prof = getActiveProfile();
-    const label = prof.points[targetIdx - 1] || loc.name;
+    const label = prof.points[idx - 1] || loc.name;
 
-    latestPointReading = {
-      name: label,
-      vector: feat.vector,
+    currentRunPoints[idx] = {
+      name: label, vector: feat.vector,
       vib1x: feat.vib1x, vib2x: feat.vib2x, vibHF: feat.vibHF, vibKurtMax: feat.vibKurtMax,
       micDbfs: feat.micDbfs, hall1xLine: feat.hall1xLine, hall2xLine: feat.hall2xLine,
-      irC: feat.irC, vibCompact: feat.vibCompact
+      irC: feat.irC, vibCompact: feat.vibCompact, avgSamples: feat.avgSamples
     };
-    currentRunPoints[targetIdx] = latestPointReading;
 
     capturedScans.push({
-      begin: currentBegin,
-      machine_type: $("machineType").value,
-      location_index: targetIdx,
-      location_name: label,
+      begin: currentBegin, mode: activeMode, machine_type: $("machineType").value,
+      location_index: idx, location_name: label,
       features: { ...feat, spectra: undefined, raw: undefined },
-      diagnosis: diag,
-      receivedAt: new Date().toISOString()
+      diagnosis: diag, receivedAt: new Date().toISOString()
     });
     $("btnDownload").disabled = false;
     $("btnRunAgents").disabled = false;
-    $("pt-" + targetIdx).classList.add("done");
+    if (idx >= 1 && idx <= NUM_POINTS) $("pt-" + idx).classList.add("done");
     refreshBaselineUI();
 
     const badge = $("diagBadge");
-    badge.textContent = diag.status;
-    badge.className = `badge ${diag.badgeClass}`;
+    badge.textContent = diag.status; badge.className = `badge ${diag.badgeClass}`;
     $("healthScore").textContent = diag.score !== null ? diag.score : "--";
-    const ring = $("scoreRing");
-    ring.style.borderColor = diag.badgeClass === "healthy" ? "var(--ok)" :
-                             diag.badgeClass === "warning" ? "var(--warn)" :
-                             diag.badgeClass === "critical" ? "var(--err)" : "var(--accent)";
+    $("scoreRing").style.borderColor = diag.badgeClass === "healthy" ? "var(--ok)" :
+      diag.badgeClass === "warning" ? "var(--warn)" : diag.badgeClass === "critical" ? "var(--err)" : "var(--accent)";
     $("diagHeadline").textContent = diag.headline;
     $("diagSub").textContent = diag.sub;
 
-    const fl = $("faultList");
-    fl.innerHTML = "";
+    const fl = $("faultList"); fl.innerHTML = "";
     diag.faults.forEach(f => {
       const div = document.createElement("div");
       div.className = `fault-item ${f.level === "ok" ? "ok" : f.level === "err" ? "err" : ""}`;
@@ -1293,13 +1103,12 @@
     $("mHallRms").textContent = `RMS: ${fmt(feat.hallRmsTot, 3)} mT (${feat.fLine}/${feat.fLine * 2} Hz)`;
     $("mTemp").textContent = feat.irC !== null ? `${fmt(feat.irC, 1)} °C` : "OFF";
     $("mKDist").textContent = diag.distance !== null ? diag.distance.toFixed(2) : "--";
-    $("mClusterInfo").textContent = diag.hasBaseline ? `Cluster: ${diag.status}` : "Save baseline first";
+    $("mClusterInfo").textContent = diag.hasBaseline ? `Cluster: ${diag.status}` : `Samples avg: ${feat.avgSamples}`;
 
-    const bPt = baselines[currentMachine()]?.points?.[targetIdx];
+    const bPt = baselines[currentMachine()]?.points?.[idx];
     if (feat.spectra.vib) {
       drawSpectrum("canvasVibFft", feat.spectra.vib, bPt?.vibCompact, [
-        { freq: feat.f1x, label: "1X", color: "#f59e0b" },
-        { freq: feat.f2x, label: "2X", color: "#ef4444" }
+        { freq: feat.f1x, label: "1X", color: "#f59e0b" }, { freq: feat.f2x, label: "2X", color: "#ef4444" }
       ], "#38bdf8");
       $("cVibFftInfo").textContent = `Δf = ${feat.spectra.vib.df.toFixed(2)} Hz`;
     }
@@ -1309,24 +1118,13 @@
     }
     if (feat.spectra.hall) {
       drawSpectrum("canvasHallFft", feat.spectra.hall, null, [
-        { freq: feat.fLine, label: `${feat.fLine}`, color: "#f59e0b" },
-        { freq: feat.fLine * 2, label: `${feat.fLine * 2}`, color: "#ef4444" }
+        { freq: feat.fLine, label: `${feat.fLine}`, color: "#f59e0b" }, { freq: feat.fLine * 2, label: `${feat.fLine * 2}`, color: "#ef4444" }
       ], "#a78bfa");
       $("cHallFftInfo").textContent = `Δf = ${feat.spectra.hall.df.toFixed(2)} Hz`;
     }
-
-    if (feat.raw.vib) {
-      drawMultiAxis("canvasVib", feat.raw.vib.arr, feat.raw.vib.axes, feat.raw.vib.scale);
-      $("cVibInfo").textContent = `${feat.raw.vib.n} samples @ ${feat.raw.vib.fs} Hz`;
-    }
-    if (feat.raw.mic) {
-      drawMultiAxis("canvasMic", feat.raw.mic.arr, 1, feat.raw.mic.scale);
-      $("cMicInfo").textContent = `${feat.raw.mic.n} samples @ ${feat.raw.mic.fs} Hz`;
-    }
-    if (feat.raw.hall) {
-      drawMultiAxis("canvasHall", feat.raw.hall.arr, feat.raw.hall.axes, feat.raw.hall.scale);
-      $("cHallInfo").textContent = `${feat.raw.hall.n} samples @ ${feat.raw.hall.fs} Hz`;
-    }
+    if (feat.raw.vib) { drawMultiAxis("canvasVib", feat.raw.vib.arr, feat.raw.vib.axes, feat.raw.vib.scale); $("cVibInfo").textContent = `${feat.raw.vib.n} samples @ ${feat.raw.vib.fs} Hz`; }
+    if (feat.raw.mic) { drawMultiAxis("canvasMic", feat.raw.mic.arr, 1, feat.raw.mic.scale); $("cMicInfo").textContent = `${feat.raw.mic.n} samples @ ${feat.raw.mic.fs} Hz`; }
+    if (feat.raw.hall) { drawMultiAxis("canvasHall", feat.raw.hall.arr, feat.raw.hall.axes, feat.raw.hall.scale); $("cHallInfo").textContent = `${feat.raw.hall.n} samples @ ${feat.raw.hall.fs} Hz`; }
   }
 
   // ===================== TRANSPORTS =====================
@@ -1377,10 +1175,7 @@
         }
       }
     }
-    if (dataIf === null || epIn === null || epOut === null) {
-      await device.close();
-      throw new Error("Could not find USB CDC-ACM bulk endpoints on device.");
-    }
+    if (dataIf === null || epIn === null || epOut === null) { await device.close(); throw new Error("No USB CDC-ACM bulk endpoints."); }
     if (ctrlIf !== null) { try { await device.claimInterface(ctrlIf); } catch {} }
     await device.claimInterface(dataIf);
     const lineCoding = new ArrayBuffer(7), view = new DataView(lineCoding);
@@ -1416,8 +1211,7 @@
   // ===================== PROTOCOL =====================
   async function sendLine(line) {
     if (!transport) return;
-    try { await transport.write(line + "\n"); }
-    catch (e) { log("TX error: " + e.message); }
+    try { await transport.write(line + "\n"); } catch (e) { log("TX error: " + e.message); }
   }
   async function syncMachineToProbe() {
     const name = currentMachine();
@@ -1434,39 +1228,32 @@
     }
   }
   function handleRxLine(line) {
-    if (!line.startsWith("{")) {
-      if (!line.startsWith("LIVE |")) log("PROBE: " + line);
-      return;
-    }
+    if (!line.startsWith("{")) { if (!line.startsWith("LIVE |")) log("PROBE: " + line); return; }
     let obj;
     try { obj = JSON.parse(line); } catch (e) { log("JSON error: " + e.message); return; }
     if (obj.type === "begin") {
       currentBegin = obj;
-      log(`RX begin: ${obj.machine} -> assigning to selected Pt ${selectedPointIdx}`);
+      log(`RX begin: ${obj.machine} pt ${obj.point}/${obj.points_total} (mode=${obj.mode || activeMode})`);
     } else if (obj.type === "location") {
-      log(`RX location -> Running FFT + K-Means on Pt ${selectedPointIdx}...`);
+      log(`RX location: ${obj.name} (avg_samples=${obj.avg_samples || 1}) -> Running FFT + K-Means...`);
       updateDashboard(obj);
     } else if (obj.type === "end") {
       sendLine(`ACK ${obj.scan_id}`);
       log(`TX: ACK ${obj.scan_id}`);
     } else if (obj.type === "reset") {
-      // Keep the current machine name & saved baselines; only clear temporary run indicators
       currentRunPoints = {};
       for (let i = 1; i <= NUM_POINTS; i++) $("pt-" + i).classList.remove("done");
       refreshBaselineUI();
-      if (transport) syncMachineToProbe();
-      log(`RX reset (run_id=${obj.run_id}) — kept current machine '${currentMachine()}' and saved baselines`);
+      if (transport) { syncMachineToProbe(); sendLine(activeMode === "BASE" ? "MODE BASE" : "MODE INSPECT"); }
+      log(`RX reset (run_id=${obj.run_id}) — kept machine '${currentMachine()}'`);
     } else if (obj.type === "buzzer") {
-      isMuted = !!obj.muted;
-      updateMuteUI();
+      isMuted = !!obj.muted; updateMuteUI();
     }
   }
 
   // ===================== EVENTS =====================
-  for (let i = 1; i <= NUM_POINTS; i++) {
-    $("pt-" + i).addEventListener("click", () => selectPoint(i));
-    $("bp-" + i).addEventListener("click", () => selectPoint(i));
-  }
+  $("btnModeTrain").addEventListener("click", () => setMode("BASE", true));
+  $("btnModeInspect").addEventListener("click", () => setMode("INSPECT", true));
 
   $("tabFft").addEventListener("click", () => {
     $("tabFft").classList.add("active"); $("tabRaw").classList.remove("active");
@@ -1477,23 +1264,14 @@
     $("panelRaw").classList.remove("hidden"); $("panelFft").classList.add("hidden");
   });
 
-  $("savedMachinesSel").addEventListener("change", () => {
-    $("btnLoadMachine").disabled = !$("savedMachinesSel").value;
-  });
-  $("btnLoadMachine").addEventListener("click", () => {
-    const name = $("savedMachinesSel").value;
-    if (name) loadSavedMachine(name);
-  });
-
+  $("savedMachinesSel").addEventListener("change", () => { $("btnLoadMachine").disabled = !$("savedMachinesSel").value; });
+  $("btnLoadMachine").addEventListener("click", () => { const name = $("savedMachinesSel").value; if (name) loadSavedMachine(name); });
   $("machineInput").addEventListener("input", refreshBaselineUI);
 
   $("machineType").addEventListener("change", () => {
     const isCustom = $("machineType").value === "__custom__";
     $("customTypeForm").classList.toggle("hidden", !isCustom);
-    if (!isCustom) {
-      applyProfilePointsToUI();
-      if (transport) syncMachineToProbe();
-    }
+    if (!isCustom) { applyProfilePointsToUI(); if (transport) syncMachineToProbe(); }
   });
 
   $("btnSaveCustomType").addEventListener("click", () => {
@@ -1503,86 +1281,59 @@
     const profile = {
       label,
       points: [
-        ($("ctP1").value.trim() || "POINT 1").toUpperCase().slice(0, 15),
-        ($("ctP2").value.trim() || "POINT 2").toUpperCase().slice(0, 15),
-        ($("ctP3").value.trim() || "POINT 3").toUpperCase().slice(0, 15)
+        ($("ctP1").value.trim() || "MOTOR DE").toUpperCase().slice(0, 15),
+        ($("ctP2").value.trim() || "MOTOR NDE").toUpperCase().slice(0, 15),
+        ($("ctP3").value.trim() || "DRIVEN DE").toUpperCase().slice(0, 15)
       ],
       checkElectrical: $("ctElec").checked
     };
     const saved = JSON.parse(localStorage.getItem(CUSTOM_TYPES_KEY) || "{}");
-    saved[key] = profile;
-    localStorage.setItem(CUSTOM_TYPES_KEY, JSON.stringify(saved));
+    saved[key] = profile; localStorage.setItem(CUSTOM_TYPES_KEY, JSON.stringify(saved));
     MACHINE_PROFILES[key] = profile;
-
     const sel = $("machineType");
     if (!sel.querySelector(`option[value="${key}"]`)) {
-      const opt = document.createElement("option");
-      opt.value = key;
-      opt.textContent = label;
+      const opt = document.createElement("option"); opt.value = key; opt.textContent = label;
       sel.insertBefore(opt, sel.querySelector('option[value="__custom__"]'));
     }
-    sel.value = key;
-    $("customTypeForm").classList.add("hidden");
-    applyProfilePointsToUI();
-    if (transport) syncMachineToProbe();
+    sel.value = key; $("customTypeForm").classList.add("hidden");
+    applyProfilePointsToUI(); if (transport) syncMachineToProbe();
     log(`Saved custom machine type: ${label}`);
   });
 
+  // ONE-CLICK SAVE ALL 3 POINTS TO HEALTHY BASELINE
   $("btnSaveBaseline").addEventListener("click", () => {
-    if (!latestPointReading) return;
     const m = currentMachine();
-    const k = selectedPointIdx;
-
-    const existing = baselines[m] || {
+    if (Object.keys(currentRunPoints).length < NUM_POINTS) return;
+    baselines[m] = {
       machine: m,
       machineType: $("machineType").value,
       rpm: Number($("rpmInput").value) || 1440,
       lineFreq: Number($("lineFreqInput").value) || 50,
-      points: {}
+      savedAt: new Date().toISOString(),
+      points: { ...currentRunPoints }
     };
-
-    existing.points[k] = mergeAveragePoint(existing.points[k], latestPointReading);
-    existing.machineType = $("machineType").value;
-    existing.rpm = Number($("rpmInput").value) || 1440;
-    existing.lineFreq = Number($("lineFreqInput").value) || 50;
-    existing.savedAt = new Date().toISOString();
-
-    baselines[m] = existing;
     saveBaselinesToStorage();
     $("savedMachinesSel").value = m;
     $("btnLoadMachine").disabled = false;
-
-    const cnt = existing.points[k].sampleCount;
-    log(`Added sample to ${m} Pt ${k} (${cnt}/${TARGET_BASELINE_SAMPLES})`);
-    if (cnt === TARGET_BASELINE_SAMPLES && k < NUM_POINTS) {
-      log(`Pt ${k} reached ${TARGET_BASELINE_SAMPLES}/${TARGET_BASELINE_SAMPLES}! Ready to move to Pt ${k + 1}.`);
-    }
+    log(`Saved complete 3-point healthy baseline for ${m} (DE, NDE, Driven DE)!`);
+    // Automatically move to Inspection mode for future 1s checks
+    setMode("INSPECT", true);
   });
 
   $("btnExportBaseline").addEventListener("click", () => {
     const ts = new Date().toISOString().replace(/[:.]/g, "-");
-    const filename = `factorypulse_baselines_${ts}.json`;
-    downloadJsonFile(baselines, filename);
-    log(`Exported baselines as ${filename}`);
+    downloadJsonFile(baselines, `factorypulse_baselines_${ts}.json`);
+    log(`Exported baselines.`);
   });
-
   $("btnImportBaseline").addEventListener("click", () => $("importFile").click());
   $("importFile").addEventListener("change", async (ev) => {
-    const file = ev.target.files?.[0];
-    if (!file) return;
-    try {
-      const parsed = JSON.parse(await file.text());
-      baselines = { ...baselines, ...parsed };
-      saveBaselinesToStorage();
-      log(`Imported baselines from ${file.name}`);
-    } catch (e) { log("Import failed: " + e.message); }
+    const file = ev.target.files?.[0]; if (!file) return;
+    try { baselines = { ...baselines, ...JSON.parse(await file.text()) }; saveBaselinesToStorage(); log(`Imported baselines from ${file.name}`); }
+    catch (e) { log("Import failed: " + e.message); }
     ev.target.value = "";
   });
-
   $("btnDeleteBaseline").addEventListener("click", () => {
-    const m = currentMachine();
-    delete baselines[m];
-    saveBaselinesToStorage();
+    const m = currentMachine(); delete baselines[m]; saveBaselinesToStorage();
     log(`Deleted baseline for ${m}`);
   });
 
@@ -1594,49 +1345,36 @@
       if (method === "usb" && !hasUsb) throw new Error("WebUSB unavailable.");
       if (method === "serial" && !hasSerial) throw new Error("Web Serial unavailable.");
       transport = method === "usb" ? await connectWebUSB() : await connectWebSerial();
-      rxBuffer = "";
-      setConnectedUI(true, transport.type);
+      rxBuffer = ""; setConnectedUI(true, transport.type);
       log(`Connected via ${transport.type}`);
       await sendLine("HELLO");
       await syncMachineToProbe();
+      await sendLine(activeMode === "BASE" ? "MODE BASE" : "MODE INSPECT");
       helloTimer = setInterval(() => sendLine("HELLO"), 1500);
-    } catch (e) {
-      log("Connect failed: " + explainError(e));
-      setConnectedUI(false);
-    }
+    } catch (e) { log("Connect failed: " + explainError(e)); setConnectedUI(false); }
   });
 
   $("btnDisconnect").addEventListener("click", async () => {
     if (helloTimer) { clearInterval(helloTimer); helloTimer = null; }
     if (transport) { await sendLine("DISCONNECT"); await transport.close(); transport = null; }
-    setConnectedUI(false);
-    log("Disconnected from probe.");
+    setConnectedUI(false); log("Disconnected from probe.");
   });
 
-  $("btnMute").addEventListener("click", async () => {
-    isMuted = !isMuted;
-    updateMuteUI();
-    await sendLine(isMuted ? "BUZZER 0" : "BUZZER 1");
-  });
-
+  $("btnMute").addEventListener("click", async () => { isMuted = !isMuted; updateMuteUI(); await sendLine(isMuted ? "BUZZER 0" : "BUZZER 1"); });
   $("btnSetMachine").addEventListener("click", async () => {
     await syncMachineToProbe();
+    await sendLine(activeMode === "BASE" ? "MODE BASE" : "MODE INSPECT");
     currentRunPoints = {};
     for (let i = 1; i <= NUM_POINTS; i++) $("pt-" + i).classList.remove("done");
     refreshBaselineUI();
   });
 
   $("btnDownload").addEventListener("click", () => {
-    if (!capturedScans.length) {
-      log("No scans to download yet.");
-      return;
-    }
+    if (!capturedScans.length) return;
     const ts = new Date().toISOString().replace(/[:.]/g, "-");
-    const filename = `factorypulse_diag_${ts}.json`;
-    downloadJsonFile(capturedScans, filename);
-    log(`Downloaded ${capturedScans.length} scan(s) as ${filename}`);
+    downloadJsonFile(capturedScans, `factorypulse_diag_${ts}.json`);
+    log(`Downloaded ${capturedScans.length} scan(s).`);
   });
-
   $("btnClearLog").addEventListener("click", () => { $("logBox").textContent = ""; });
 
   // ===================== AGENTIC AI (PROVIDER-AGNOSTIC + OFFLINE FALLBACK) =====================
@@ -1645,16 +1383,14 @@
     { machine: "ALL", day: "Tomorrow", window: "13:00 - 14:00", reason: "Lunch downtime slot" },
     { machine: "ALL", day: "Sunday",   window: "09:00 - 12:00", reason: "Planned weekly maintenance" }
   ];
-
   const SPARE_PARTS = {
-    "unbalance":   { part: "Balancing Weights / Fan Kit", qty: 5, timeHrs: 1.0 },
-    "misalign":    { part: "Coupling Spider / Shim Kit",  qty: 3, timeHrs: 1.5 },
-    "bearing":     { part: "6205-2RS Bearing + Grease",   qty: 4, timeHrs: 2.0 },
-    "electrical":  { part: "Terminal Lug / Contactor",    qty: 2, timeHrs: 1.0 },
-    "overheat":    { part: "Cooling Fan / Thermal Paste", qty: 3, timeHrs: 1.0 },
-    "default":     { part: "Standard Inspection Kit",     qty: 10, timeHrs: 0.5 }
+    "unbalance":  { part: "Balancing Weights / Fan Kit", qty: 5, timeHrs: 1.0 },
+    "misalign":   { part: "Coupling Spider / Shim Kit",  qty: 3, timeHrs: 1.5 },
+    "bearing":    { part: "6205-2RS Bearing + Grease",   qty: 4, timeHrs: 2.0 },
+    "electrical": { part: "Terminal Lug / Contactor",    qty: 2, timeHrs: 1.0 },
+    "overheat":   { part: "Cooling Fan / Thermal Paste", qty: 3, timeHrs: 1.0 },
+    "default":    { part: "Standard Inspection Kit",     qty: 10, timeHrs: 0.5 }
   };
-
   let lastAgentDraft = "";
 
   function loadAiConfig() {
@@ -1671,78 +1407,42 @@
       $("aiEndpointInput").value = AI_PRESETS.gemini.endpoint;
     }
   }
-
   $("aiProvider").addEventListener("change", () => {
-    const p = $("aiProvider").value;
-    const preset = AI_PRESETS[p] || AI_PRESETS.custom;
+    const preset = AI_PRESETS[$("aiProvider").value] || AI_PRESETS.custom;
     $("aiModelInput").value = preset.model;
     $("aiEndpointInput").value = preset.endpoint;
   });
-
   $("btnSaveAiConfig").addEventListener("click", () => {
-    const cfg = {
-      provider: $("aiProvider").value,
-      model: $("aiModelInput").value.trim(),
-      endpoint: $("aiEndpointInput").value.trim(),
-      apiKey: $("aiKeyInput").value.trim()
-    };
+    const cfg = { provider: $("aiProvider").value, model: $("aiModelInput").value.trim(), endpoint: $("aiEndpointInput").value.trim(), apiKey: $("aiKeyInput").value.trim() };
     localStorage.setItem(AI_CONFIG_KEY, JSON.stringify(cfg));
     log(`Saved AI config: ${cfg.provider} / ${cfg.model || "(no model)"}`);
   });
 
   function getLatestCycleSummary() {
     const byPoint = {};
-    for (const s of capturedScans) {
-      if (s.location_index >= 1 && s.location_index <= NUM_POINTS) {
-        byPoint[s.location_index] = s;
-      }
-    }
+    for (const s of capturedScans) if (s.location_index >= 1 && s.location_index <= NUM_POINTS) byPoint[s.location_index] = s;
     const pts = Object.values(byPoint).sort((a, b) => a.location_index - b.location_index);
     return pts.length > 0 ? pts : [capturedScans[capturedScans.length - 1]];
   }
 
   function agent1_Investigate(cycleScans) {
-    const rank = { CRITICAL: 4, WARNING: 3, WATCH: 2, HEALTHY: 1, "NO BASELINE": 0, UNKNOWN: 0 };
+    const rank = { CRITICAL: 4, WARNING: 3, WATCH: 2, HEALTHY: 1, "NO BASELINE": 0, TRAINING: 0, UNKNOWN: 0 };
     let worst = cycleScans[0];
-    for (const s of cycleScans) {
-      const rCur = rank[s.diagnosis?.status || "UNKNOWN"] || 0;
-      const rW = rank[worst.diagnosis?.status || "UNKNOWN"] || 0;
-      if (rCur > rW) worst = s;
-    }
-    const d = worst.diagnosis || {};
-    const status = d.status || "UNKNOWN";
-    const faults = Array.from(new Set(
-      cycleScans.flatMap(s => (s.diagnosis?.faults || []).map(f => f.title))
-    )).join(", ") || "None";
-
-    let urgency = "Routine monitoring (no immediate stop needed).";
-    let estHrs = 0.5;
-    if (status === "CRITICAL") {
-      urgency = "HIGH — Stop machine or inspect immediately to prevent breakdown.";
-      estHrs = 2.0;
-    } else if (status === "WARNING") {
-      urgency = "MEDIUM — Schedule corrective maintenance within 24–48 hours.";
-      estHrs = 1.5;
-    } else if (status === "WATCH") {
-      urgency = "LOW — Monitor trend on next shift.";
-      estHrs = 0.5;
-    }
-    return { status, faults, urgency, estHrs, score: d.score, worstPoint: worst.location_name || `Pt ${worst.location_index}` };
+    for (const s of cycleScans) if ((rank[s.diagnosis?.status] || 0) > (rank[worst.diagnosis?.status] || 0)) worst = s;
+    const d = worst.diagnosis || {}, status = d.status || "UNKNOWN";
+    const faults = Array.from(new Set(cycleScans.flatMap(s => (s.diagnosis?.faults || []).map(f => f.title)))).join(", ") || "None";
+    let urgency = "Routine monitoring.";
+    if (status === "CRITICAL") urgency = "HIGH — Stop or inspect immediately.";
+    else if (status === "WARNING") urgency = "MEDIUM — Schedule maintenance within 24–48 hrs.";
+    else if (status === "WATCH") urgency = "LOW — Monitor trend on next shift.";
+    return { status, faults, urgency, score: d.score, worstPoint: worst.location_name || `Pt ${worst.location_index}` };
   }
-
   function agent2_ScheduleSync(inv, machineName) {
     let slot = FACTORY_SCHEDULE[2];
-    if (inv.status === "CRITICAL" || inv.status === "WARNING") {
-      slot = FACTORY_SCHEDULE[0];
-    } else if (inv.status === "WATCH") {
-      slot = FACTORY_SCHEDULE[1];
-    }
-    return {
-      slot,
-      summary: `${slot.day}, ${slot.window} (${slot.reason}) for ${machineName}.`
-    };
+    if (inv.status === "CRITICAL" || inv.status === "WARNING") slot = FACTORY_SCHEDULE[0];
+    else if (inv.status === "WATCH") slot = FACTORY_SCHEDULE[1];
+    return { slot, summary: `${slot.day}, ${slot.window} (${slot.reason}) for ${machineName}.` };
   }
-
   function agent3_ActionPlan(inv, sched) {
     const fLow = inv.faults.toLowerCase();
     let key = "default";
@@ -1751,69 +1451,37 @@
     else if (fLow.includes("bearing")) key = "bearing";
     else if (fLow.includes("electrical") || fLow.includes("winding")) key = "electrical";
     else if (fLow.includes("overheat") || fLow.includes("thermal")) key = "overheat";
-
-    const sp = SPARE_PARTS[key];
-    const stockMsg = sp.qty > 0 ? `In stock (${sp.qty} units)` : "OUT OF STOCK — order now";
-    return {
-      part: sp.part,
-      stockMsg,
-      plan: `1) Check ${sp.part} [${stockMsg}]\n2) Service during ${sched.slot.day} ${sched.slot.window} (~${sp.timeHrs} hr)\n3) Re-scan with FactoryPulse to verify health > 85%.`
-    };
+    const sp = SPARE_PARTS[key], stockMsg = sp.qty > 0 ? `In stock (${sp.qty} units)` : "OUT OF STOCK";
+    return { part: sp.part, stockMsg, plan: `1) Check ${sp.part} [${stockMsg}]\n2) Service ${sched.slot.day} ${sched.slot.window} (~${sp.timeHrs} hr)\n3) Re-scan with FactoryPulse.` };
   }
-
   function agent4_DraftAlert(machineName, inv, sched, plan) {
-    return (
-      `[FactoryPulse Alert]\n` +
-      `Machine: ${machineName} (Worst: ${inv.worstPoint})\n` +
-      `Status: ${inv.status} (Health: ${inv.score ?? "--"}%)\n` +
-      `Fault: ${inv.faults}\n` +
-      `Window: ${sched.slot.day} ${sched.slot.window}\n` +
-      `Part: ${plan.part} — ${plan.stockMsg}\n` +
-      `Action: Inspect & confirm maintenance slot.`
-    );
+    return `[FactoryPulse Alert]\nMachine: ${machineName} (Worst: ${inv.worstPoint})\nStatus: ${inv.status} (${inv.score ?? "--"}%)\nFault: ${inv.faults}\nWindow: ${sched.slot.day} ${sched.slot.window}\nPart: ${plan.part} — ${plan.stockMsg}`;
   }
 
   function buildAgentPrompt(machineName, cycleScans) {
     const condensed = cycleScans.map(s => ({
       point: s.location_name || `Point ${s.location_index}`,
-      status: s.diagnosis?.status,
-      health_score: s.diagnosis?.score,
-      k_distance: s.diagnosis?.distance,
+      status: s.diagnosis?.status, health_score: s.diagnosis?.score, k_distance: s.diagnosis?.distance,
       faults: (s.diagnosis?.faults || []).map(f => `${f.title}: ${f.detail}`),
-      vibRms: s.features?.vibRmsTot,
-      vib1x: s.features?.vib1x,
-      vib2x: s.features?.vib2x,
-      vibKurt: s.features?.vibKurtMax,
-      micDbfs: s.features?.micDbfs,
-      irTempC: s.features?.irC
+      vibRms: s.features?.vibRmsTot, vib1x: s.features?.vib1x, vib2x: s.features?.vib2x,
+      vibKurt: s.features?.vibKurtMax, micDbfs: s.features?.micDbfs, irTempC: s.features?.irC
     }));
-
-    return `You are FactoryPulse's 4-stage industrial predictive maintenance Agentic AI.
-Analyze all 3 measurement points together (cross-check between points) and use the provided schedule and spare-parts inventory to produce a verified maintenance plan.
-
+    return `You are FactoryPulse's 4-stage predictive maintenance Agentic AI.
+Analyze all 3 points together (DE, NDE, Driven DE) and produce a verified plan.
 Machine: ${machineName}
-3-Point Scan Summary: ${JSON.stringify(condensed)}
-Available Production Downtime Schedule: ${JSON.stringify(FACTORY_SCHEDULE)}
-Available Spare Parts Inventory: ${JSON.stringify(SPARE_PARTS)}
-
-Respond STRICTLY as a raw JSON object (no markdown fences) with these exact 4 string keys:
-- "investigation": Severity assessment, cross-point root cause(s), and urgency.
-- "schedule": Exact best downtime window chosen from the schedule and why.
-- "action_plan": Numbered 3-step repair checklist referencing exact spare-part stock.
-- "whatsapp_draft": Concise, ready-to-send WhatsApp alert under 6 lines.`;
+3-Point Summary: ${JSON.stringify(condensed)}
+Schedule: ${JSON.stringify(FACTORY_SCHEDULE)}
+Spare Parts: ${JSON.stringify(SPARE_PARTS)}
+Respond STRICTLY as raw JSON with 4 string keys: "investigation", "schedule", "action_plan", "whatsapp_draft".`;
   }
 
   function extractJsonObject(rawText) {
     const cleaned = rawText.trim().replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
-    const start = cleaned.indexOf("{");
-    const end = cleaned.lastIndexOf("}");
-    if (start < 0 || end <= start) throw new Error("No JSON object found in model output.");
+    const start = cleaned.indexOf("{"), end = cleaned.lastIndexOf("}");
+    if (start < 0 || end <= start) throw new Error("No JSON object found.");
     const parsed = JSON.parse(cleaned.slice(start, end + 1));
-    const required = ["investigation", "schedule", "action_plan", "whatsapp_draft"];
-    for (const k of required) {
-      if (!parsed[k] || typeof parsed[k] !== "string") {
-        throw new Error(`Missing field: ${k}`);
-      }
+    for (const k of ["investigation", "schedule", "action_plan", "whatsapp_draft"]) {
+      if (!parsed[k] || typeof parsed[k] !== "string") throw new Error(`Missing field: ${k}`);
     }
     return parsed;
   }
@@ -1823,137 +1491,76 @@ Respond STRICTLY as a raw JSON object (no markdown fences) with these exact 4 st
     if (provider === "gemini") {
       const url = endpoint.replace("{model}", encodeURIComponent(model)) + `?key=${encodeURIComponent(apiKey)}`;
       const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: "application/json", temperature: 0.2 }
-        })
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2 } })
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+      rawText = (await res.json())?.candidates?.[0]?.content?.parts?.[0]?.text || "";
     } else {
       const headers = { "Content-Type": "application/json" };
       if (apiKey) headers["Authorization"] = `Bearer ${apiKey}`;
       const res = await fetch(endpoint, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          model,
-          messages: [
-            { role: "system", content: "You respond strictly in valid JSON." },
-            { role: "user", content: prompt }
-          ],
-          temperature: 0.2
-        })
+        method: "POST", headers,
+        body: JSON.stringify({ model, messages: [{ role: "system", content: "Respond strictly in valid JSON." }, { role: "user", content: prompt }], temperature: 0.2 })
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      rawText = data?.choices?.[0]?.message?.content || "";
+      rawText = (await res.json())?.choices?.[0]?.message?.content || "";
     }
     return extractJsonObject(rawText);
   }
 
   $("btnRunAgents").addEventListener("click", async () => {
     if (!capturedScans.length) return;
-    const cycleScans = getLatestCycleSummary();
-    const machineName = currentMachine();
-    const provider = $("aiProvider").value;
-    const model = $("aiModelInput").value.trim();
-    const endpoint = $("aiEndpointInput").value.trim();
-    const apiKey = $("aiKeyInput").value.trim();
+    const cycleScans = getLatestCycleSummary(), machineName = currentMachine();
+    const provider = $("aiProvider").value, model = $("aiModelInput").value.trim();
+    const endpoint = $("aiEndpointInput").value.trim(), apiKey = $("aiKeyInput").value.trim();
     const badge = $("agentBadge");
-
     $("btnRunAgents").disabled = true;
     const canCallLive = endpoint && model && (provider === "ollama" || provider === "custom" || apiKey);
     badge.textContent = canCallLive ? `REASONING (${model})...` : "RUNNING (OFFLINE)...";
     badge.className = "badge watch";
-
-    let usedMode = "OFFLINE FALLBACK";
-    let out1, out2, out3, out4;
-
+    let usedMode = "OFFLINE FALLBACK", out1, out2, out3, out4;
     if (canCallLive) {
       const prompt = buildAgentPrompt(machineName, cycleScans);
       for (let attempt = 1; attempt <= 2; attempt++) {
         try {
           log(`Agentic AI: calling ${provider} / ${model} (attempt ${attempt}/2)...`);
           const ai = await callAnyLLM(provider, endpoint, model, apiKey, prompt);
-          out1 = ai.investigation;
-          out2 = ai.schedule;
-          out3 = ai.action_plan;
-          out4 = ai.whatsapp_draft;
-          usedMode = `LIVE LLM: ${model}`;
-          break;
-        } catch (err) {
-          log(`LLM attempt ${attempt} failed: ${err.message}`);
-        }
+          out1 = ai.investigation; out2 = ai.schedule; out3 = ai.action_plan; out4 = ai.whatsapp_draft;
+          usedMode = `LIVE LLM: ${model}`; break;
+        } catch (err) { log(`LLM attempt ${attempt} failed: ${err.message}`); }
       }
     }
-
     if (!usedMode.startsWith("LIVE LLM")) {
-      const a1 = agent1_Investigate(cycleScans);
-      const a2 = agent2_ScheduleSync(a1, machineName);
-      const a3 = agent3_ActionPlan(a1, a2);
+      const a1 = agent1_Investigate(cycleScans), a2 = agent2_ScheduleSync(a1, machineName), a3 = agent3_ActionPlan(a1, a2);
       out1 = `Severity: ${a1.status} (${a1.score ?? "--"}% @ ${a1.worstPoint})\nFault: ${a1.faults}\n${a1.urgency}`;
-      out2 = a2.summary;
-      out3 = a3.plan;
-      out4 = agent4_DraftAlert(machineName, a1, a2, a3);
+      out2 = a2.summary; out3 = a3.plan; out4 = agent4_DraftAlert(machineName, a1, a2, a3);
     }
-
     lastAgentDraft = out4;
     $("agentOutputs").classList.remove("hidden");
-    $("ag1Out").textContent = out1;
-    $("ag2Out").textContent = out2;
-    $("ag3Out").textContent = out3;
-    $("ag4Out").textContent = out4;
-
-    badge.textContent = `AWAITING APPROVAL (${usedMode})`;
-    badge.className = "badge warning";
-    $("btnApproveSend").disabled = false;
-    $("btnRunAgents").disabled = false;
-    log(`Agentic AI finished via ${usedMode} for ${machineName} (${cycleScans.length} point(s))`);
+    $("ag1Out").textContent = out1; $("ag2Out").textContent = out2; $("ag3Out").textContent = out3; $("ag4Out").textContent = out4;
+    badge.textContent = `AWAITING APPROVAL (${usedMode})`; badge.className = "badge warning";
+    $("btnApproveSend").disabled = false; $("btnRunAgents").disabled = false;
+    log(`Agentic AI finished via ${usedMode}`);
   });
 
   $("btnApproveSend").addEventListener("click", () => {
     if (!lastAgentDraft) return;
-    const waUrl = `https://wa.me/?text=${encodeURIComponent(lastAgentDraft)}`;
-    window.open(waUrl, "_blank");
-    const badge = $("agentBadge");
-    badge.textContent = "APPROVED & SENT";
-    badge.className = "badge healthy";
-    log("Approved alert -> opened WhatsApp draft.");
+    window.open(`https://wa.me/?text=${encodeURIComponent(lastAgentDraft)}`, "_blank");
+    $("agentBadge").textContent = "APPROVED & SENT"; $("agentBadge").className = "badge healthy";
   });
 
   $("btnTestFault").addEventListener("click", () => {
     capturedScans.push(
-      {
-        location_index: 1, location_name: "MOTOR DE",
-        features: { vibRmsTot: 0.42, vib1x: 0.28, vib2x: 0.09, vibKurtMax: 4.8, micDbfs: -28.5, irC: 67.4 },
-        diagnosis: {
-          hasBaseline: true, score: 54, distance: 2.15, status: "WARNING", badgeClass: "warning",
-          faults: [{ title: "Rotor Unbalance (1X RPM Peak)", detail: "1X (24.0 Hz) is 2.6× baseline.", level: "warn" }]
-        }
-      },
-      {
-        location_index: 2, location_name: "DRIVEN DE",
-        features: { vibRmsTot: 0.18, vib1x: 0.09, vib2x: 0.05, vibKurtMax: 3.1, micDbfs: -38.0, irC: 44.2 },
-        diagnosis: {
-          hasBaseline: true, score: 91, distance: 0.72, status: "HEALTHY", badgeClass: "healthy",
-          faults: [{ title: "All Signatures Normal", detail: "Within healthy centroid.", level: "ok" }]
-        }
-      },
-      {
-        location_index: 3, location_name: "MOTOR NDE",
-        features: { vibRmsTot: 0.22, vib1x: 0.11, vib2x: 0.06, vibKurtMax: 3.4, micDbfs: -36.5, irC: 48.0 },
-        diagnosis: {
-          hasBaseline: true, score: 86, distance: 1.05, status: "HEALTHY", badgeClass: "healthy",
-          faults: [{ title: "All Signatures Normal", detail: "Within healthy centroid.", level: "ok" }]
-        }
-      }
+      { location_index: 1, location_name: "MOTOR DE", features: { vibRmsTot: 0.42, vib1x: 0.28, vib2x: 0.09, vibKurtMax: 4.8, micDbfs: -28.5, irC: 67.4 },
+        diagnosis: { hasBaseline: true, score: 54, distance: 2.15, status: "WARNING", badgeClass: "warning", faults: [{ title: "Rotor Unbalance (1X RPM Peak)", detail: "1X is 2.6× baseline.", level: "warn" }] } },
+      { location_index: 2, location_name: "MOTOR NDE", features: { vibRmsTot: 0.22, vib1x: 0.11, vib2x: 0.06, vibKurtMax: 3.4, micDbfs: -36.5, irC: 48.0 },
+        diagnosis: { hasBaseline: true, score: 86, distance: 1.05, status: "HEALTHY", badgeClass: "healthy", faults: [{ title: "All Signatures Normal", detail: "Within healthy centroid.", level: "ok" }] } },
+      { location_index: 3, location_name: "DRIVEN DE", features: { vibRmsTot: 0.18, vib1x: 0.09, vib2x: 0.05, vibKurtMax: 3.1, micDbfs: -38.0, irC: 44.2 },
+        diagnosis: { hasBaseline: true, score: 91, distance: 0.72, status: "HEALTHY", badgeClass: "healthy", faults: [{ title: "All Signatures Normal", detail: "Within healthy centroid.", level: "ok" }] } }
     );
     $("btnRunAgents").disabled = false;
-    log("Loaded simulated 3-point WARNING cycle — running 4-Agent AI workflow...");
+    log("Loaded simulated 3-point WARNING cycle (DE -> NDE -> Driven DE)...");
     $("btnRunAgents").click();
   });
 
@@ -1962,7 +1569,7 @@ Respond STRICTLY as a raw JSON object (no markdown fences) with these exact 4 st
   loadAiConfig();
   applyProfilePointsToUI();
   refreshSavedMachinesDropdown();
-  refreshBaselineUI();
+  setMode("BASE", false);
 })();
 </script>
 </body>
