@@ -339,7 +339,6 @@
     <div class="row" style="margin-bottom:10px;">
       <button id="btnRunAgents" class="btn-baseline" disabled>Run 4-Agent AI Workflow</button>
       <button id="btnApproveSend" class="btn-ok" disabled>Approve &amp; Send WhatsApp</button>
-      <button id="btnTestFault" class="btn-secondary">Simulate Fault &amp; Test AI</button>
     </div>
 
     <div id="agentOutputs" class="grid hidden" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
@@ -1562,20 +1561,7 @@ Respond STRICTLY as raw JSON with 4 string keys: "investigation", "schedule", "a
     $("agentBadge").textContent = "APPROVED & SENT"; $("agentBadge").className = "badge healthy";
   });
 
-  $("btnTestFault").addEventListener("click", () => {
-    capturedScans.push(
-      { location_index: 1, location_name: "MOTOR DE", features: { vibRmsTot: 0.42, vib1x: 0.28, vib2x: 0.09, vibKurtMax: 4.8, micDbfs: -28.5, irC: 67.4 },
-        diagnosis: { hasBaseline: true, score: 54, distance: 2.15, status: "WARNING", badgeClass: "warning", faults: [{ title: "Rotor Unbalance (1X RPM Peak)", detail: "1X is 2.6× baseline.", level: "warn" }] } },
-      { location_index: 2, location_name: "MOTOR NDE", features: { vibRmsTot: 0.22, vib1x: 0.11, vib2x: 0.06, vibKurtMax: 3.4, micDbfs: -36.5, irC: 48.0 },
-        diagnosis: { hasBaseline: true, score: 86, distance: 1.05, status: "HEALTHY", badgeClass: "healthy", faults: [{ title: "All Signatures Normal", detail: "Within healthy centroid.", level: "ok" }] } },
-      { location_index: 3, location_name: "DRIVEN DE", features: { vibRmsTot: 0.18, vib1x: 0.09, vib2x: 0.05, vibKurtMax: 3.1, micDbfs: -38.0, irC: 44.2 },
-        diagnosis: { hasBaseline: true, score: 91, distance: 0.72, status: "HEALTHY", badgeClass: "healthy", faults: [{ title: "All Signatures Normal", detail: "Within healthy centroid.", level: "ok" }] } }
-    );
-    $("btnRunAgents").disabled = false;
-    log("Loaded simulated 3-point cycle (DE -> NDE -> Driven DE)...");
-    $("btnRunAgents").click();
-  });
-
+  
   // Init
   loadCustomTypes();
   loadAiConfig();
