@@ -158,7 +158,7 @@
   <header>
     <div class="brand">
       <h1>FACTORY PULSE</h1>
-      <span id="transportInfo">Predictive Maintenance · DE → NDE → Driven DE</span>
+      <span id="transportInfo">Predictive Maintenance · DE → NDE → Driven DE · v2.5 FFT Avg</span>
     </div>
     <div id="statusBadge" class="badge">DISCONNECTED</div>
   </header>
@@ -174,10 +174,9 @@
       <button id="btnMute" class="btn-secondary" disabled>🔊 Buzzer: ON</button>
     </div>
 
-    <!-- SIDE-BY-SIDE MODE SELECTOR -->
     <div class="mode-bar">
-      <button id="btnModeTrain" class="mode-btn active-train">TRAINING (60s / point)</button>
-      <button id="btnModeInspect" class="mode-btn">INSPECTION (10s / point)</button>
+      <button id="btnModeTrain" class="mode-btn active-train">TRAINING (60s / 30 blks)</button>
+      <button id="btnModeInspect" class="mode-btn">INSPECTION (10s / 5 blks)</button>
     </div>
 
     <div class="row" style="margin-top: 10px;">
@@ -218,7 +217,6 @@
       <button id="btnSetMachine" class="btn-secondary" style="margin-top: 16px;" disabled>Apply &amp; Set</button>
     </div>
 
-    <!-- Custom Machine Type Form -->
     <div id="customTypeForm" class="row hidden" style="margin-top:10px;padding:10px;border:1px dashed var(--border);border-radius:10px;background:var(--card-2);">
       <div class="field" style="flex:1.5;min-width:140px;">
         <label>Custom Type Name</label>
@@ -254,14 +252,14 @@
     </div>
   </div>
 
-  <!-- 2. HEALTHY BASELINE CALIBRATION (SHOWN ONLY IN TRAINING MODE) -->
+  <!-- 2. HEALTHY BASELINE CALIBRATION (TRAINING MODE ONLY) -->
   <div class="card" id="cardTraining">
     <h2>
       2. Healthy Baseline Calibration (Training Mode)
       <span id="baselineBadge" class="baseline-pill missing">NO BASELINE SAVED</span>
     </h2>
     <p id="modeHint" style="font-size:0.78rem;color:var(--muted);margin-bottom:10px;">
-      <strong>TRAINING MODE:</strong> Press <strong>START</strong> once at <strong>DE → NDE → Driven DE</strong>. Each point records for <strong>60 s</strong> and averages 30 samples on the probe. When all 3 points finish, click <strong>Add 3-Point Baseline</strong> once to save all 3 points locally (Export/Import is only for backup or moving to another device).
+      Streams <strong>30 blocks (60 s)</strong> per point and averages both summary stats and FFT spectra in the browser.
     </p>
     <div class="row">
       <button id="btnSaveBaseline" class="btn-baseline" disabled>Add 3-Point Baseline (0/3 ready)</button>
@@ -272,10 +270,10 @@
     </div>
   </div>
 
-  <!-- 4. DIAGNOSTIC VERDICT (SHOWN ONLY IN INSPECTION MODE) -->
+  <!-- 4. DIAGNOSTIC VERDICT (INSPECTION MODE ONLY) -->
   <div class="card hidden" id="cardDiagnosis">
     <h2>
-      4. AI Predictive Diagnosis (K-Means + FFT)
+      4. AI Predictive Diagnosis (K-Means + Avg FFT)
       <span id="diagBadge" class="badge watch">AWAITING SCAN</span>
     </h2>
     <div class="health-banner">
@@ -286,23 +284,19 @@
       <div>
         <div style="font-size:0.95rem;font-weight:700;" id="diagHeadline">No scan analyzed yet</div>
         <div style="font-size:0.78rem;color:var(--muted);margin-top:2px;" id="diagSub">
-          Load a saved healthy baseline, then press START on the probe (DE → NDE → Driven DE) for 10 s inspection checks.
+          Load a saved baseline, then press START on the probe (DE → NDE → Driven DE).
         </div>
         <div class="fault-list" id="faultList"></div>
       </div>
     </div>
   </div>
 
-  <!-- 4B. AGENTIC AI WORKFLOW (SHOWN ONLY IN INSPECTION MODE) -->
+  <!-- 4B. AGENTIC AI WORKFLOW (INSPECTION MODE ONLY) -->
   <div class="card hidden" id="cardAgents">
     <h2>
-      4B. Agentic AI Maintenance Team (Prototype)
+      4B. Agentic AI Maintenance Team
       <span id="agentBadge" class="badge watch">IDLE</span>
     </h2>
-    <p style="font-size:0.78rem;color:var(--muted);margin-bottom:10px;">
-      Supports <strong>any LLM provider</strong> (Gemini, NVIDIA NIM, OpenAI, Groq, Ollama, or custom OpenAI-compatible endpoint). Sends all 3 points together, verifies the JSON schema with retry, and falls back to offline rules if unavailable.
-    </p>
-
     <div class="row" style="margin-bottom:8px;">
       <div class="field" style="flex:1;min-width:150px;">
         <label>AI Provider</label>
@@ -317,7 +311,7 @@
       </div>
       <div class="field" style="flex:1.5;min-width:170px;">
         <label>Model ID</label>
-        <input id="aiModelInput" type="text" placeholder="e.g. meta/llama-3.1-70b-instruct" />
+        <input id="aiModelInput" type="text" placeholder="e.g. gemini-2.5-flash" />
       </div>
     </div>
 
@@ -330,8 +324,8 @@
 
     <div class="row" style="margin-bottom:10px;">
       <div class="field" style="flex:2;min-width:180px;">
-        <label>API Key (saved locally in browser)</label>
-        <input id="aiKeyInput" type="password" placeholder="AIza... / nvapi-... / sk-... (optional for offline mode)" />
+        <label>API Key</label>
+        <input id="aiKeyInput" type="password" placeholder="Optional for offline mode" />
       </div>
       <button id="btnSaveAiConfig" class="btn-secondary" style="margin-top:16px;flex:0.7;">Save AI Config</button>
     </div>
@@ -361,9 +355,9 @@
     </div>
   </div>
 
-  <!-- 5. PROCESSED METRICS SUMMARY (SHOWN ONLY IN INSPECTION MODE) -->
+  <!-- 5. PROCESSED METRICS SUMMARY (INSPECTION MODE ONLY) -->
   <div class="card hidden" id="cardFeatures">
-    <h2>5. Extracted Features (Active Point)</h2>
+    <h2>5. Extracted Features (Averaged Window)</h2>
     <div class="grid">
       <div class="metric">
         <div class="label">Vib Overall RMS</div>
@@ -393,39 +387,39 @@
       <div class="metric">
         <div class="label">K-Means Distance</div>
         <div class="val" id="mKDist">--</div>
-        <div class="sub" id="mClusterInfo">Baseline delta: --</div>
+        <div class="sub" id="mClusterInfo">Blocks avg: --</div>
       </div>
     </div>
   </div>
 
-  <!-- 6. FFT SPECTRUM & RAW WAVEFORMS (SHOWN ONLY IN INSPECTION MODE) -->
+  <!-- 6. FFT SPECTRUM & RAW WAVEFORMS (INSPECTION MODE ONLY) -->
   <div class="card hidden" id="cardSignalAnalysis">
     <h2>
       6. Signal Analysis
       <div class="tabs">
-        <button class="tab active" id="tabFft">FFT Spectrum</button>
-        <button class="tab" id="tabRaw">Raw Waveforms</button>
+        <button class="tab active" id="tabFft">Avg FFT Spectrum</button>
+        <button class="tab" id="tabRaw">Last Waveform</button>
       </div>
     </h2>
 
     <div id="panelFft">
       <div class="chart-wrap">
         <div class="chart-title">
-          <span>Vibration FFT Magnitude (0–1600 Hz · <span style="color:#a78bfa">dashed = baseline</span> · markers = 1X/2X RPM)</span>
+          <span>Vibration Avg FFT (0–1600 Hz · <span style="color:#a78bfa">dashed = baseline</span> · 1X/2X RPM)</span>
           <span id="cVibFftInfo">--</span>
         </div>
         <canvas id="canvasVibFft" width="800" height="145"></canvas>
       </div>
       <div class="chart-wrap">
         <div class="chart-title">
-          <span>Acoustic FFT Spectrum (Welch-avg · 0–8000 Hz)</span>
+          <span>Acoustic Avg FFT (Welch · 0–8000 Hz)</span>
           <span id="cMicFftInfo">--</span>
         </div>
         <canvas id="canvasMicFft" width="800" height="145"></canvas>
       </div>
       <div class="chart-wrap">
         <div class="chart-title">
-          <span>Magnetic Flux FFT Spectrum (0–250 Hz · markers = 1X/2X line freq)</span>
+          <span>Magnetic Flux Avg FFT (0–250 Hz · 1X/2X line freq)</span>
           <span id="cHallFftInfo">--</span>
         </div>
         <canvas id="canvasHallFft" width="800" height="145"></canvas>
@@ -470,36 +464,20 @@
   const $ = id => document.getElementById(id);
 
   const AI_PRESETS = {
-    gemini: {
-      endpoint: "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-      model: "gemini-2.5-flash"
-    },
-    nvidia: {
-      endpoint: "https://integrate.api.nvidia.com/v1/chat/completions",
-      model: "meta/llama-3.1-70b-instruct"
-    },
-    openai: {
-      endpoint: "https://api.openai.com/v1/chat/completions",
-      model: "gpt-4o-mini"
-    },
-    groq: {
-      endpoint: "https://api.groq.com/openai/v1/chat/completions",
-      model: "llama-3.3-70b-versatile"
-    },
-    ollama: {
-      endpoint: "http://localhost:11434/v1/chat/completions",
-      model: "llama3.1"
-    },
+    gemini: { endpoint: "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", model: "gemini-2.5-flash" },
+    nvidia: { endpoint: "https://integrate.api.nvidia.com/v1/chat/completions", model: "meta/llama-3.1-70b-instruct" },
+    openai: { endpoint: "https://api.openai.com/v1/chat/completions", model: "gpt-4o-mini" },
+    groq:   { endpoint: "https://api.groq.com/openai/v1/chat/completions", model: "llama-3.3-70b-versatile" },
+    ollama: { endpoint: "http://localhost:11434/v1/chat/completions", model: "llama3.1" },
     custom: { endpoint: "", model: "" }
   };
 
-  // ===================== MACHINE PROFILES (DE -> NDE -> DRIVEN DE) =====================
   const MACHINE_PROFILES = {
-    motor:      { label: "Induction Motor",    points: ["MOTOR DE", "MOTOR NDE", "DRIVEN DE"], checkElectrical: true },
-    pump:       { label: "Centrifugal Pump",   points: ["PUMP DE", "MOTOR DE", "SEAL HSG"],    checkElectrical: false },
-    gearbox:    { label: "Gearbox / Bearing",  points: ["INPUT BRG", "OUTPUT BRG", "GEAR MESH"], checkElectrical: false },
-    compressor: { label: "Compressor",         points: ["HEAD TEMP", "MOTOR DE", "CRANKCASE"], checkElectrical: true },
-    generic:    { label: "Generic Rotating",   points: ["POINT 1", "POINT 2", "POINT 3"],      checkElectrical: false }
+    motor:      { label: "Induction Motor",   points: ["MOTOR DE", "MOTOR NDE", "DRIVEN DE"], checkElectrical: true },
+    pump:       { label: "Centrifugal Pump",  points: ["PUMP DE", "MOTOR DE", "SEAL HSG"],    checkElectrical: false },
+    gearbox:    { label: "Gearbox / Bearing", points: ["INPUT BRG", "OUTPUT BRG", "GEAR MESH"], checkElectrical: false },
+    compressor: { label: "Compressor",        points: ["HEAD TEMP", "MOTOR DE", "CRANKCASE"], checkElectrical: true },
+    generic:    { label: "Generic Rotating",  points: ["POINT 1", "POINT 2", "POINT 3"],      checkElectrical: false }
   };
 
   function getActiveProfile() {
@@ -515,8 +493,7 @@
       for (const [key, prof] of Object.entries(saved)) {
         if (!sel.querySelector(`option[value="${key}"]`)) {
           const opt = document.createElement("option");
-          opt.value = key;
-          opt.textContent = prof.label;
+          opt.value = key; opt.textContent = prof.label;
           sel.insertBefore(opt, customOpt);
         }
       }
@@ -529,28 +506,45 @@
   let rxBuffer = "";
   let currentBegin = null;
   let calNoiseFloor = { vibRms: null, micDbfs: null, hall: null };
+  let activeAccum = null; // accumulates v2.5 streamed 1s blocks for true FFT averaging
   let capturedScans = [];
   let currentRunPoints = {};
   let baselines = loadBaselines();
   let isMuted = false;
-  let activeMode = "BASE"; // "BASE" = Training (60s), "INSPECT" = Inspection (10s)
+  let activeMode = "BASE";
 
-  // ===================== MODE SWITCHER (SHOW/HIDE SECTIONS) =====================
+  function resetAccum(beginObj) {
+    activeAccum = {
+      scanId: beginObj.scan_id,
+      pointIdx: beginObj.point,
+      totalBlocks: beginObj.blocks_total || 1,
+      locName: null,
+      count: 0,
+      vibSum: null, vibDf: 0, vibFs: 3200, vibBins: 0, vibCount: 0,
+      micSum: null, micDf: 0, micFs: 16000, micBins: 0, micCount: 0,
+      hallSum: null, hallDf: 0, hallFs: 500, hallBins: 0, hallCount: 0,
+      vibRmsSum: 0, vibRmsN: 0,
+      vibPeakMax: null,
+      vibKurtSum: 0, vibKurtN: 0,
+      micDbfsSum: 0, micDbfsN: 0,
+      hallRmsSum: 0, hallRmsN: 0,
+      irSum: 0, irN: 0,
+      lastRaw: {},
+      vibHashes: new Set(),
+      micHashes: new Set()
+    };
+  }
+
   function setMode(mode, notifyProbe = true) {
     activeMode = mode === "INSPECT" ? "INSPECT" : "BASE";
     const isTrain = activeMode === "BASE";
-
     $("btnModeTrain").className = isTrain ? "mode-btn active-train" : "mode-btn";
     $("btnModeInspect").className = isTrain ? "mode-btn" : "mode-btn active-inspect";
-
-    // Training mode: ONLY Section 2 (plus 1 and Serial Log)
-    // Inspection mode: Sections 4, 4B, 5, and 6 (plus 1 and Serial Log)
     $("cardTraining").classList.toggle("hidden", !isTrain);
     $("cardDiagnosis").classList.toggle("hidden", isTrain);
     $("cardAgents").classList.toggle("hidden", isTrain);
     $("cardFeatures").classList.toggle("hidden", isTrain);
     $("cardSignalAnalysis").classList.toggle("hidden", isTrain);
-
     refreshBaselineUI();
     if (notifyProbe && transport) {
       sendLine(isTrain ? "MODE BASE" : "MODE INSPECT");
@@ -558,7 +552,6 @@
     }
   }
 
-  // ===================== LOCAL STORAGE BASELINES =====================
   function loadBaselines() {
     try { return JSON.parse(localStorage.getItem(BASELINE_STORAGE_KEY) || "{}"); }
     catch { return {}; }
@@ -568,21 +561,16 @@
     refreshSavedMachinesDropdown();
     refreshBaselineUI();
   }
-  function currentMachine() {
-    return $("machineInput").value.trim() || "Motor_01";
-  }
+  function currentMachine() { return $("machineInput").value.trim() || "Motor_01"; }
 
   function refreshSavedMachinesDropdown() {
-    const sel = $("savedMachinesSel");
-    const prev = sel.value;
+    const sel = $("savedMachinesSel"), prev = sel.value;
     const names = Object.keys(baselines).sort((a, b) => a.localeCompare(b));
     sel.innerHTML = '<option value="">-- Select saved machine --</option>';
     for (const name of names) {
-      const b = baselines[name];
-      const cnt = b && b.points ? Object.keys(b.points).length : 0;
+      const b = baselines[name], cnt = b && b.points ? Object.keys(b.points).length : 0;
       const opt = document.createElement("option");
-      opt.value = name;
-      opt.textContent = `${name} (${cnt}/${NUM_POINTS} pts · ${b.rpm || 1440} RPM)`;
+      opt.value = name; opt.textContent = `${name} (${cnt}/${NUM_POINTS} pts · ${b.rpm || 1440} RPM)`;
       sel.appendChild(opt);
     }
     if (prev && baselines[prev]) sel.value = prev;
@@ -592,9 +580,7 @@
   }
 
   function refreshBaselineUI() {
-    const m = currentMachine();
-    const b = baselines[m];
-    const pill = $("baselineBadge");
+    const m = currentMachine(), b = baselines[m], pill = $("baselineBadge");
     if (b && b.points && Object.keys(b.points).length === NUM_POINTS) {
       pill.textContent = `BASELINE READY (${NUM_POINTS}/${NUM_POINTS} PTS)`;
       pill.className = "baseline-pill ready";
@@ -615,46 +601,32 @@
   }
 
   function loadSavedMachine(name) {
-    const b = baselines[name];
-    if (!b) return;
+    const b = baselines[name]; if (!b) return;
     $("machineInput").value = b.machine || name;
-    if (b.machineType && MACHINE_PROFILES[b.machineType]) {
-      $("machineType").value = b.machineType;
-    }
+    if (b.machineType && MACHINE_PROFILES[b.machineType]) $("machineType").value = b.machineType;
     if (b.rpm) $("rpmInput").value = b.rpm;
     if (b.lineFreq) $("lineFreqInput").value = b.lineFreq;
-
     currentRunPoints = {};
     setMode("INSPECT", false);
     refreshBaselineUI();
-
-    const badge = $("diagBadge");
-    badge.textContent = "BASELINE LOADED";
-    badge.className = "badge healthy";
+    $("diagBadge").textContent = "BASELINE LOADED";
+    $("diagBadge").className = "badge healthy";
     $("healthScore").textContent = "--";
     $("healthPointLbl").textContent = "Health %";
     $("scoreRing").style.borderColor = "var(--ok)";
     $("diagHeadline").textContent = `Loaded healthy baseline for ${name}`;
-    $("diagSub").textContent = `Switched to INSPECTION (10s) mode. Press START on the probe (DE → NDE → Driven DE).`;
+    $("diagSub").textContent = "Switched to INSPECTION (10s / 5 blocks). Press START on the probe.";
     $("faultList").innerHTML = "";
-    log(`Loaded baseline for ${name} -> switched to INSPECTION (10s) mode`);
-
-    if (transport) {
-      syncMachineToProbe();
-      sendLine("MODE INSPECT");
-    }
+    log(`Loaded baseline for ${name} -> INSPECTION mode`);
+    if (transport) { syncMachineToProbe(); sendLine("MODE INSPECT"); }
   }
 
-  // ===================== UI HELPERS =====================
   function log(msg) {
-    const ts = new Date().toLocaleTimeString();
-    const box = $("logBox");
+    const ts = new Date().toLocaleTimeString(), box = $("logBox");
     box.textContent += `[${ts}] ${msg}\n`;
     box.scrollTop = box.scrollHeight;
   }
-  function fmt(v, digits = 2) {
-    return (v === null || v === undefined || Number.isNaN(v)) ? "--" : Number(v).toFixed(digits);
-  }
+  function fmt(v, d = 2) { return (v === null || v === undefined || Number.isNaN(v)) ? "--" : Number(v).toFixed(d); }
   function updateMuteUI() {
     const btn = $("btnMute");
     btn.textContent = isMuted ? "🔇 Buzzer: MUTED" : "🔊 Buzzer: ON";
@@ -664,68 +636,38 @@
     const badge = $("statusBadge");
     badge.textContent = isConn ? "CONNECTED" : "DISCONNECTED";
     badge.className = isConn ? "badge connected" : "badge";
-    $("transportInfo").textContent = isConn ? `Connected via ${modeLabel} · DE → NDE → Driven DE` : "Predictive Maintenance · DE → NDE → Driven DE";
+    $("transportInfo").textContent = isConn ? `Connected via ${modeLabel} · v2.5 FFT Avg` : "Predictive Maintenance · DE → NDE → Driven DE · v2.5 FFT Avg";
     $("btnConnect").disabled = isConn;
     $("btnDisconnect").disabled = !isConn;
     $("btnSetMachine").disabled = !isConn;
     $("btnMute").disabled = !isConn;
   }
-  function showNotice(msg) {
-    const el = $("envNotice");
-    el.textContent = msg;
-    el.style.display = "block";
-  }
-
+  function showNotice(msg) { const el = $("envNotice"); el.textContent = msg; el.style.display = "block"; }
   function downloadJsonFile(data, filename) {
-    const jsonText = JSON.stringify(
-      data,
-      (key, value) => (typeof value === "number" && !Number.isFinite(value) ? null : value),
-      2
-    );
-    const blob = new Blob([jsonText], { type: "application/json;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    a.style.display = "none";
-    document.body.appendChild(a);
-    a.click();
+    const txt = JSON.stringify(data, (k, v) => (typeof v === "number" && !Number.isFinite(v) ? null : v), 2);
+    const blob = new Blob([txt], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob), a = document.createElement("a");
+    a.href = url; a.download = filename; a.style.display = "none";
+    document.body.appendChild(a); a.click();
     setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 1500);
   }
 
-  if (!window.isSecureContext) {
-    showNotice("Warning: USB/Serial requires HTTPS or localhost. On Android, host this file on GitHub Pages.");
-  } else if (!("serial" in navigator) && !("usb" in navigator)) {
-    showNotice("This browser does not support Web Serial or WebUSB. Open this page in Google Chrome, Edge, or Brave.");
-  }
+  if (!window.isSecureContext) showNotice("Warning: USB/Serial requires HTTPS or localhost.");
+  else if (!("serial" in navigator) && !("usb" in navigator)) showNotice("Browser does not support Web Serial or WebUSB.");
   const isAndroid = /Android/i.test(navigator.userAgent);
-  log(`Secure: ${window.isSecureContext ? "yes" : "NO"} | WebUSB: ${"usb" in navigator ? "yes" : "NO"} | Web Serial: ${"serial" in navigator ? "yes" : "NO"}`);
 
-  function explainError(e) {
-    const m = String((e && e.message) || e);
-    if (/permissions policy|disallowed/i.test(m)) return m + " -> Open as its own page in Chrome.";
-    if (/claim|access denied|busy|in use|Failed to open/i.test(m)) return m + " -> Close Serial Monitor / other USB apps and re-plug.";
-    if (/No device selected|No port selected|not found/i.test(m)) return m + " -> Tick 'Show all USB devices' or switch USB method.";
-    return m;
-  }
-
-  // ===================== DSP: FFT & FEATURE EXTRACTION =====================
+  // ===================== DSP =====================
   function nextPow2(n) { let p = 1; while (p < n) p <<= 1; return p; }
-
   function fftRadix2(re, im) {
     const n = re.length;
     for (let i = 1, j = 0; i < n; i++) {
-      let bit = n >> 1;
-      for (; j & bit; bit >>= 1) j ^= bit;
-      j ^= bit;
+      let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit;
       if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; }
     }
     for (let len = 2; len <= n; len <<= 1) {
-      const ang = -2 * Math.PI / len;
-      const wlenRe = Math.cos(ang), wlenIm = Math.sin(ang);
+      const ang = -2 * Math.PI / len, wlenRe = Math.cos(ang), wlenIm = Math.sin(ang);
       for (let i = 0; i < n; i += len) {
-        let wRe = 1, wIm = 0;
-        const half = len >> 1;
+        let wRe = 1, wIm = 0; const half = len >> 1;
         for (let j = 0; j < half; j++) {
           const uRe = re[i + j], uIm = im[i + j];
           const vRe = re[i + j + half] * wRe - im[i + j + half] * wIm;
@@ -738,28 +680,19 @@
       }
     }
   }
-
   function computeSingleSidedFFT(signal, fs, targetN) {
-    const N = targetN || nextPow2(signal.length);
-    const re = new Float64Array(N), im = new Float64Array(N);
+    const N = targetN || nextPow2(signal.length), re = new Float64Array(N), im = new Float64Array(N);
     const len = Math.min(signal.length, N);
-    let mean = 0;
-    for (let i = 0; i < len; i++) mean += signal[i];
-    mean /= (len || 1);
+    let mean = 0; for (let i = 0; i < len; i++) mean += signal[i]; mean /= (len || 1);
     let winSum = 0;
-    for (let i = 0; i < len; i++) {
-      const w = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (len - 1 || 1)));
-      re[i] = (signal[i] - mean) * w; winSum += w;
-    }
+    for (let i = 0; i < len; i++) { const w = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (len - 1 || 1))); re[i] = (signal[i] - mean) * w; winSum += w; }
     fftRadix2(re, im);
     const bins = N >> 1, mag = new Float32Array(bins), norm = 2.0 / (winSum || 1);
     for (let k = 0; k < bins; k++) mag[k] = Math.hypot(re[k], im[k]) * norm;
     return { mag, df: fs / N, fs, bins };
   }
-
   function computeWelchFFT(signal, fs, segN = 2048) {
-    const hop = segN >> 1, bins = segN >> 1, acc = new Float64Array(bins);
-    let count = 0;
+    const hop = segN >> 1, bins = segN >> 1, acc = new Float64Array(bins); let count = 0;
     for (let start = 0; start + segN <= signal.length; start += hop) {
       const spec = computeSingleSidedFFT(signal.subarray(start, start + segN), fs, segN);
       for (let k = 0; k < bins; k++) acc[k] += spec.mag[k];
@@ -769,81 +702,86 @@
     if (count > 0) for (let k = 0; k < bins; k++) mag[k] = acc[k] / count;
     return { mag, df: fs / segN, fs, bins };
   }
-
   function peakInBand(spec, fLow, fHigh) {
-    const kStart = Math.max(1, Math.floor(fLow / spec.df));
-    const kEnd = Math.min(spec.bins - 1, Math.ceil(fHigh / spec.df));
+    const kStart = Math.max(1, Math.floor(fLow / spec.df)), kEnd = Math.min(spec.bins - 1, Math.ceil(fHigh / spec.df));
     let maxV = 0, maxK = kStart;
-    for (let k = kStart; k <= kEnd; k++) {
-      if (spec.mag[k] > maxV) { maxV = spec.mag[k]; maxK = k; }
-    }
+    for (let k = kStart; k <= kEnd; k++) if (spec.mag[k] > maxV) { maxV = spec.mag[k]; maxK = k; }
     return { amp: maxV, freq: maxK * spec.df };
   }
-
   function bandEnergy(spec, fLow, fHigh) {
-    const kStart = Math.max(1, Math.floor(fLow / spec.df));
-    const kEnd = Math.min(spec.bins - 1, Math.ceil(fHigh / spec.df));
-    let sumSq = 0;
-    for (let k = kStart; k <= kEnd; k++) sumSq += spec.mag[k] * spec.mag[k];
+    const kStart = Math.max(1, Math.floor(fLow / spec.df)), kEnd = Math.min(spec.bins - 1, Math.ceil(fHigh / spec.df));
+    let sumSq = 0; for (let k = kStart; k <= kEnd; k++) sumSq += spec.mag[k] * spec.mag[k];
     return Math.sqrt(sumSq);
   }
-
   function decodeInt16Base64(b64) {
     const bin = atob(b64), bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     return new Int16Array(bytes.buffer);
   }
-
   function compressSpectrum(mag, outBins = 160) {
     const out = new Array(outBins).fill(0), step = mag.length / outBins;
     for (let i = 0; i < outBins; i++) {
-      const a = Math.floor(i * step), b = Math.max(a + 1, Math.floor((i + 1) * step));
-      let m = 0;
+      const a = Math.floor(i * step), b = Math.max(a + 1, Math.floor((i + 1) * step)); let m = 0;
       for (let k = a; k < b && k < mag.length; k++) if (mag[k] > m) m = mag[k];
       out[i] = Number(m.toFixed(5));
     }
     return out;
   }
 
-  // ===================== NOISE-FLOOR SUBTRACTION (FROM CAL BUTTON) =====================
   function subtractPowerRms(measured, floor) {
     if (measured === null || measured === undefined || !Number.isFinite(measured)) return null;
     if (floor === null || floor === undefined || !Number.isFinite(floor) || floor <= 0) return measured;
     return Math.sqrt(Math.max(0, measured * measured - floor * floor));
   }
-
   function subtractMicDbfs(measuredDb, floorDb) {
     if (measuredDb === null || measuredDb === undefined || !Number.isFinite(measuredDb)) return null;
     if (floorDb === null || floorDb === undefined || !Number.isFinite(floorDb)) return measuredDb;
-    const pMeas = Math.pow(10, measuredDb / 10);
-    const pFloor = Math.pow(10, floorDb / 10);
-    const pNet = Math.max(1e-12, pMeas - pFloor);
+    const pNet = Math.max(1e-12, Math.pow(10, measuredDb / 10) - Math.pow(10, floorDb / 10));
     return Math.max(-96, 10 * Math.log10(pNet));
   }
 
-  function extractFeaturesAndSpectra(loc) {
-    const rpm = Math.max(300, Number($("rpmInput").value) || 1440);
-    const fLine = Math.max(40, Number($("lineFreqInput").value) || 50);
-    const f1x = rpm / 60, f2x = f1x * 2, f3x = f1x * 3, tol = Math.max(1.8, f1x * 0.12);
+  // Accumulate each 1s streamed block's FFT & stats
+  function ingestStreamedBlock(blk) {
+    if (!activeAccum || activeAccum.scanId !== blk.scan_id) {
+      resetAccum({ scan_id: blk.scan_id, point: blk.index, blocks_total: blk.total_blocks });
+    }
+    const A = activeAccum;
+    A.locName = blk.name || A.locName;
+    A.count++;
+    if (blk.vib_hash) A.vibHashes.add(blk.vib_hash);
+    if (blk.mic_hash) A.micHashes.add(blk.mic_hash);
 
-    const out = {
-      rpm, fLine, f1x,
-      vibRmsTot: null, vibPeakMax: null, vibKurtMax: null,
-      vibDomFreq: null, vibDomAmp: null, vib1x: 0, vib2x: 0, vib3x: 0, vibHF: 0,
-      micDbfs: subtractMicDbfs(loc.mic_dbfs ?? null, calNoiseFloor.micDbfs),
-      micDomFreq: null, micHF: 0,
-      hallRmsTot: null, hall1xLine: 0, hall2xLine: 0,
-      irC: loc.ir_temp_c ?? null,
-      avgSamples: loc.avg_samples || 1,
-      calApplied: (calNoiseFloor.vibRms !== null || calNoiseFloor.micDbfs !== null || calNoiseFloor.hall !== null),
-      spectra: {}, raw: {}
-    };
+    if (blk.vib_rms_g) {
+      A.vibRmsSum += Math.hypot(blk.vib_rms_g[0] || 0, blk.vib_rms_g[1] || 0, blk.vib_rms_g[2] || 0);
+      A.vibRmsN++;
+    }
+    if (blk.vib_peak_g) {
+      const pk = Math.max(...blk.vib_peak_g.map(v => v || 0));
+      A.vibPeakMax = A.vibPeakMax === null ? pk : Math.max(A.vibPeakMax, pk);
+    }
+    if (blk.vib_kurtosis) {
+      A.vibKurtSum += Math.max(...blk.vib_kurtosis.map(v => v || 0));
+      A.vibKurtN++;
+    }
+    if (typeof blk.mic_dbfs === "number" && Number.isFinite(blk.mic_dbfs)) {
+      A.micDbfsSum += blk.mic_dbfs;
+      A.micDbfsN++;
+    }
+    if (blk.hall_rms_mT) {
+      A.hallRmsSum += Math.hypot(blk.hall_rms_mT[0] || 0, blk.hall_rms_mT[1] || 0, blk.hall_rms_mT[2] || 0);
+      A.hallRmsN++;
+    }
+    if (typeof blk.ir_temp_c === "number" && Number.isFinite(blk.ir_temp_c)) {
+      A.irSum += blk.ir_temp_c;
+      A.irN++;
+    }
 
-    if (loc.vib && loc.vib.data) {
-      const arr = decodeInt16Base64(loc.vib.data);
-      const axes = loc.vib.axes || 3, scale = loc.vib.scale || 0.0039, fs = loc.vib.fs || 3200;
+    // Vibration FFT accumulation
+    if (blk.vib && blk.vib.data) {
+      const arr = decodeInt16Base64(blk.vib.data);
+      const axes = blk.vib.axes || 3, scale = blk.vib.scale || 0.0039, fs = blk.vib.fs || 3200;
       const n = Math.floor(arr.length / axes);
-      out.raw.vib = { arr, axes, scale, n, fs };
+      A.lastRaw.vib = { arr, axes, scale, n, fs };
       const mean = [0, 0, 0];
       for (let i = 0; i < n; i++) for (let a = 0; a < axes; a++) mean[a] += arr[i * axes + a] * scale;
       for (let a = 0; a < axes; a++) mean[a] /= n;
@@ -854,38 +792,30 @@
         magSig[i] = Math.sqrt(s);
       }
       const spec = computeSingleSidedFFT(magSig, fs, 4096);
-      out.spectra.vib = spec; out.vibCompact = compressSpectrum(spec.mag, 160);
-      const dom = peakInBand(spec, 5, fs / 2);
-      out.vibDomFreq = dom.freq; out.vibDomAmp = dom.amp;
-      out.vib1x = peakInBand(spec, f1x - tol, f1x + tol).amp;
-      out.vib2x = peakInBand(spec, f2x - tol, f2x + tol).amp;
-      out.vib3x = peakInBand(spec, f3x - tol, f3x + tol).amp;
-      out.vibHF = bandEnergy(spec, 500, Math.min(1500, fs / 2));
-      if (loc.vib_rms_g) {
-        const rawRms = Math.hypot(loc.vib_rms_g[0] || 0, loc.vib_rms_g[1] || 0, loc.vib_rms_g[2] || 0);
-        out.vibRmsTot = subtractPowerRms(rawRms, calNoiseFloor.vibRms);
-      }
-      if (loc.vib_peak_g) out.vibPeakMax = Math.max(...loc.vib_peak_g.map(v => v || 0));
-      if (loc.vib_kurtosis) out.vibKurtMax = Math.max(...loc.vib_kurtosis.map(v => v || 0));
+      if (!A.vibSum) { A.vibSum = new Float64Array(spec.bins); A.vibDf = spec.df; A.vibFs = spec.fs; A.vibBins = spec.bins; }
+      for (let k = 0; k < spec.bins; k++) A.vibSum[k] += spec.mag[k];
+      A.vibCount++;
     }
 
-    if (loc.mic && loc.mic.data) {
-      const arr = decodeInt16Base64(loc.mic.data);
-      const scale = loc.mic.scale || (1 / 32768), fs = loc.mic.fs || 16000;
+    // Acoustic Welch FFT accumulation
+    if (blk.mic && blk.mic.data) {
+      const arr = decodeInt16Base64(blk.mic.data);
+      const scale = blk.mic.scale || (1 / 32768), fs = blk.mic.fs || 16000;
       const sig = new Float32Array(arr.length);
       for (let i = 0; i < arr.length; i++) sig[i] = arr[i] * scale;
-      out.raw.mic = { arr, axes: 1, scale, n: arr.length, fs };
+      A.lastRaw.mic = { arr, axes: 1, scale, n: arr.length, fs };
       const spec = computeWelchFFT(sig, fs, 2048);
-      out.spectra.mic = spec;
-      const dom = peakInBand(spec, 40, fs / 2);
-      out.micDomFreq = dom.freq; out.micHF = bandEnergy(spec, 2000, Math.min(7500, fs / 2));
+      if (!A.micSum) { A.micSum = new Float64Array(spec.bins); A.micDf = spec.df; A.micFs = spec.fs; A.micBins = spec.bins; }
+      for (let k = 0; k < spec.bins; k++) A.micSum[k] += spec.mag[k];
+      A.micCount++;
     }
 
-    if (loc.hall && loc.hall.data) {
-      const arr = decodeInt16Base64(loc.hall.data);
-      const axes = loc.hall.axes || 3, scale = loc.hall.scale || 0.098, fs = loc.hall.fs || 500;
+    // Hall Flux FFT accumulation
+    if (blk.hall && blk.hall.data) {
+      const arr = decodeInt16Base64(blk.hall.data);
+      const axes = blk.hall.axes || 3, scale = blk.hall.scale || 0.098, fs = blk.hall.fs || 500;
       const n = Math.floor(arr.length / axes);
-      out.raw.hall = { arr, axes, scale, n, fs };
+      A.lastRaw.hall = { arr, axes, scale, n, fs };
       const mean = [0, 0, 0];
       for (let i = 0; i < n; i++) for (let a = 0; a < axes; a++) mean[a] += arr[i * axes + a] * scale;
       for (let a = 0; a < axes; a++) mean[a] /= n;
@@ -896,16 +826,75 @@
         magSig[i] = Math.sqrt(s);
       }
       const spec = computeSingleSidedFFT(magSig, fs, 512);
+      if (!A.hallSum) { A.hallSum = new Float64Array(spec.bins); A.hallDf = spec.df; A.hallFs = spec.fs; A.hallBins = spec.bins; }
+      for (let k = 0; k < spec.bins; k++) A.hallSum[k] += spec.mag[k];
+      A.hallCount++;
+    }
+
+    $("diagBadge").textContent = `STREAMING ${blk.block_idx}/${blk.total_blocks}`;
+    $("diagBadge").className = "badge watch";
+    log(`RX block ${blk.block_idx}/${blk.total_blocks} · ${blk.name} (vh=${blk.vib_hash})`);
+  }
+
+  function finalizeAccumToFeatures(A) {
+    const rpm = Math.max(300, Number($("rpmInput").value) || 1440);
+    const fLine = Math.max(40, Number($("lineFreqInput").value) || 50);
+    const f1x = rpm / 60, f2x = f1x * 2, f3x = f1x * 3, tol = Math.max(1.8, f1x * 0.12);
+
+    const avgVibRms = A.vibRmsN ? A.vibRmsSum / A.vibRmsN : null;
+    const avgMicDb = A.micDbfsN ? A.micDbfsSum / A.micDbfsN : null;
+    const avgHallRms = A.hallRmsN ? A.hallRmsSum / A.hallRmsN : null;
+    const floorHall = Array.isArray(calNoiseFloor.hall)
+      ? Math.hypot(calNoiseFloor.hall[0] || 0, calNoiseFloor.hall[1] || 0, calNoiseFloor.hall[2] || 0)
+      : null;
+
+    const out = {
+      rpm, fLine, f1x,
+      vibRmsTot: subtractPowerRms(avgVibRms, calNoiseFloor.vibRms),
+      vibPeakMax: A.vibPeakMax,
+      vibKurtMax: A.vibKurtN ? A.vibKurtSum / A.vibKurtN : null,
+      vibDomFreq: null, vibDomAmp: null, vib1x: 0, vib2x: 0, vib3x: 0, vibHF: 0,
+      micDbfs: subtractMicDbfs(avgMicDb, calNoiseFloor.micDbfs),
+      micDomFreq: null, micHF: 0,
+      hallRmsTot: subtractPowerRms(avgHallRms, floorHall),
+      hall1xLine: 0, hall2xLine: 0,
+      irC: A.irN ? A.irSum / A.irN : null,
+      avgSamples: A.count,
+      uniqueVibHashes: A.vibHashes.size,
+      uniqueMicHashes: A.micHashes.size,
+      calApplied: (calNoiseFloor.vibRms !== null || calNoiseFloor.micDbfs !== null || calNoiseFloor.hall !== null),
+      spectra: {}, raw: A.lastRaw
+    };
+
+    if (A.vibSum && A.vibCount > 0) {
+      const mag = new Float32Array(A.vibBins);
+      for (let k = 0; k < A.vibBins; k++) mag[k] = A.vibSum[k] / A.vibCount;
+      const spec = { mag, df: A.vibDf, fs: A.vibFs, bins: A.vibBins };
+      out.spectra.vib = spec; out.vibCompact = compressSpectrum(mag, 160);
+      const dom = peakInBand(spec, 5, A.vibFs / 2);
+      out.vibDomFreq = dom.freq; out.vibDomAmp = dom.amp;
+      out.vib1x = peakInBand(spec, f1x - tol, f1x + tol).amp;
+      out.vib2x = peakInBand(spec, f2x - tol, f2x + tol).amp;
+      out.vib3x = peakInBand(spec, f3x - tol, f3x + tol).amp;
+      out.vibHF = bandEnergy(spec, 500, Math.min(1500, A.vibFs / 2));
+    }
+
+    if (A.micSum && A.micCount > 0) {
+      const mag = new Float32Array(A.micBins);
+      for (let k = 0; k < A.micBins; k++) mag[k] = A.micSum[k] / A.micCount;
+      const spec = { mag, df: A.micDf, fs: A.micFs, bins: A.micBins };
+      out.spectra.mic = spec;
+      out.micDomFreq = peakInBand(spec, 40, A.micFs / 2).freq;
+      out.micHF = bandEnergy(spec, 2000, Math.min(7500, A.micFs / 2));
+    }
+
+    if (A.hallSum && A.hallCount > 0) {
+      const mag = new Float32Array(A.hallBins);
+      for (let k = 0; k < A.hallBins; k++) mag[k] = A.hallSum[k] / A.hallCount;
+      const spec = { mag, df: A.hallDf, fs: A.hallFs, bins: A.hallBins };
       out.spectra.hall = spec;
       out.hall1xLine = peakInBand(spec, fLine - 3, fLine + 3).amp;
       out.hall2xLine = peakInBand(spec, fLine * 2 - 4, fLine * 2 + 4).amp;
-      if (loc.hall_rms_mT) {
-        const rawHallRms = Math.hypot(loc.hall_rms_mT[0] || 0, loc.hall_rms_mT[1] || 0, loc.hall_rms_mT[2] || 0);
-        const floorHall = Array.isArray(calNoiseFloor.hall)
-          ? Math.hypot(calNoiseFloor.hall[0] || 0, calNoiseFloor.hall[1] || 0, calNoiseFloor.hall[2] || 0)
-          : null;
-        out.hallRmsTot = subtractPowerRms(rawHallRms, floorHall);
-      }
     }
 
     out.vector = [
@@ -915,26 +904,17 @@
     return out;
   }
 
-  // ===================== K-MEANS & FAULT CLASSIFIER (NOISE-TOLERANT) =====================
+  // ===================== K-MEANS & FAULT CLASSIFIER =====================
   function diagnosePoint(pointIdx, feat) {
-    const m = currentMachine();
-    const prof = getActiveProfile();
-    const b = baselines[m];
-    const basePt = b && b.points ? b.points[pointIdx] : null;
-    const faults = [];
-
+    const m = currentMachine(), prof = getActiveProfile(), b = baselines[m];
+    const basePt = b && b.points ? b.points[pointIdx] : null, faults = [];
     if (!basePt) {
       return {
         hasBaseline: false, score: null, distance: null,
-        status: activeMode === "BASE" ? "TRAINING" : "NO BASELINE",
-        badgeClass: "watch",
-        headline: activeMode === "BASE"
-          ? `Captured ${feat.avgSamples}-sample healthy average for Pt ${pointIdx}`
-          : "Baseline not recorded for this machine yet",
-        sub: activeMode === "BASE"
-          ? "Finish all 3 points (DE → NDE → Driven DE), then click 'Add 3-Point Baseline'."
-          : "Switch to TRAINING (60s) mode, scan all 3 points, and save the healthy baseline.",
-        faults: [{ title: "Reference Mode", detail: `Showing live FFT features for ${prof.label}.`, level: "ok" }]
+        status: activeMode === "BASE" ? "TRAINING" : "NO BASELINE", badgeClass: "watch",
+        headline: activeMode === "BASE" ? `Averaged ${feat.avgSamples} block(s) for Pt ${pointIdx}` : "Baseline not recorded yet",
+        sub: activeMode === "BASE" ? "Finish all 3 points (DE → NDE → Driven DE), then save." : "Switch to TRAINING mode and save the healthy baseline.",
+        faults: [{ title: "Reference Mode", detail: `Unique vib hashes: ${feat.uniqueVibHashes}/${feat.avgSamples}`, level: "ok" }]
       };
     }
 
@@ -946,10 +926,7 @@
     ];
     const weights = [1.4, 1.0, 1.2, 1.1, 1.1, 0.5, prof.checkElectrical ? 0.9 : 0.2, prof.checkElectrical ? 0.9 : 0.2, 1.2];
     let sumSq = 0, wSum = 0;
-    for (let i = 0; i < v.length; i++) {
-      const z = (v[i] - bv[i]) / scales[i];
-      sumSq += weights[i] * z * z; wSum += weights[i];
-    }
+    for (let i = 0; i < v.length; i++) { const z = (v[i] - bv[i]) / scales[i]; sumSq += weights[i] * z * z; wSum += weights[i]; }
     const dist = Math.sqrt(sumSq / wSum);
     const score = Math.max(0, Math.min(100, Math.round(100 * Math.exp(-0.20 * Math.max(0, dist - 0.40) ** 1.6))));
 
@@ -984,7 +961,7 @@
 
     return {
       hasBaseline: true, score, distance: dist, status, badgeClass, headline,
-      sub: `K-Means distance: ${dist.toFixed(2)} (Healthy < 1.25 · Warning ≥ 1.90 · Critical ≥ 2.80)${feat.calApplied ? " · CAL subtracted" : ""}`,
+      sub: `K-Means dist: ${dist.toFixed(2)} · ${feat.avgSamples} blk FFT avg${feat.calApplied ? " · CAL subtracted" : ""}`,
       faults
     };
   }
@@ -992,19 +969,14 @@
   // ===================== PLOTTING =====================
   function drawSpectrum(canvasId, spec, baselineCompact, markers = [], color = "#38bdf8") {
     const canvas = $(canvasId), ctx = canvas.getContext("2d"), W = canvas.width, H = canvas.height;
-    ctx.clearRect(0, 0, W, H);
-    if (!spec || !spec.mag) return;
-    const maxF = spec.fs / 2;
-    let maxV = 1e-6;
+    ctx.clearRect(0, 0, W, H); if (!spec || !spec.mag) return;
+    const maxF = spec.fs / 2; let maxV = 1e-6;
     for (let k = 1; k < spec.bins; k++) if (spec.mag[k] > maxV) maxV = spec.mag[k];
     if (baselineCompact) for (let i = 0; i < baselineCompact.length; i++) if (baselineCompact[i] > maxV) maxV = baselineCompact[i];
-
     ctx.strokeStyle = "#1a2333"; ctx.lineWidth = 1;
     for (let g = 1; g <= 4; g++) {
-      const gx = (g / 4) * W;
-      ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H - 16); ctx.stroke();
-      ctx.fillStyle = "#64748b"; ctx.font = "10px sans-serif";
-      ctx.fillText(`${Math.round((g / 4) * maxF)} Hz`, gx - 36, H - 4);
+      const gx = (g / 4) * W; ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H - 16); ctx.stroke();
+      ctx.fillStyle = "#64748b"; ctx.font = "10px sans-serif"; ctx.fillText(`${Math.round((g / 4) * maxF)} Hz`, gx - 36, H - 4);
     }
     markers.forEach(m => {
       if (m.freq <= 0 || m.freq >= maxF) return;
@@ -1015,11 +987,9 @@
       ctx.fillText(m.label, Math.min(W - 26, mx + 3), 12);
     });
     if (baselineCompact && baselineCompact.length > 1) {
-      ctx.strokeStyle = "rgba(167,139,250,0.75)"; ctx.lineWidth = 1.4; ctx.setLineDash([5, 4]);
-      ctx.beginPath();
+      ctx.strokeStyle = "rgba(167,139,250,0.75)"; ctx.lineWidth = 1.4; ctx.setLineDash([5, 4]); ctx.beginPath();
       for (let i = 0; i < baselineCompact.length; i++) {
-        const x = (i / (baselineCompact.length - 1)) * W;
-        const y = (H - 18) - (baselineCompact[i] / maxV) * (H - 28);
+        const x = (i / (baselineCompact.length - 1)) * W, y = (H - 18) - (baselineCompact[i] / maxV) * (H - 28);
         if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       }
       ctx.stroke(); ctx.setLineDash([]);
@@ -1027,8 +997,7 @@
     ctx.strokeStyle = color; ctx.lineWidth = 1.6; ctx.beginPath();
     const step = Math.max(1, Math.floor(spec.bins / W));
     for (let k = 1; k < spec.bins; k += step) {
-      let peak = spec.mag[k];
-      for (let s = 1; s < step && k + s < spec.bins; s++) if (spec.mag[k + s] > peak) peak = spec.mag[k + s];
+      let peak = spec.mag[k]; for (let s = 1; s < step && k + s < spec.bins; s++) if (spec.mag[k + s] > peak) peak = spec.mag[k + s];
       const x = (k / spec.bins) * W, y = (H - 18) - (peak / maxV) * (H - 28);
       if (k === 1) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     }
@@ -1037,18 +1006,14 @@
 
   function drawMultiAxis(canvasId, int16Arr, axes, scale) {
     const canvas = $(canvasId), ctx = canvas.getContext("2d"), W = canvas.width, H = canvas.height;
-    ctx.clearRect(0, 0, W, H);
-    ctx.strokeStyle = "#1e293b"; ctx.lineWidth = 1;
+    ctx.clearRect(0, 0, W, H); ctx.strokeStyle = "#1e293b"; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2); ctx.stroke();
     if (!int16Arr || int16Arr.length === 0) return;
     const totalSamples = Math.floor(int16Arr.length / axes), step = Math.max(1, Math.floor(totalSamples / W));
-    const colors = ["#38bdf8", "#f59e0b", "#22c55e"];
-    let maxAbs = 1e-6;
-    for (let i = 0; i < int16Arr.length; i += step * axes)
-      for (let a = 0; a < axes; a++) { const v = Math.abs(int16Arr[i + a] * scale); if (v > maxAbs) maxAbs = v; }
+    const colors = ["#38bdf8", "#f59e0b", "#22c55e"]; let maxAbs = 1e-6;
+    for (let i = 0; i < int16Arr.length; i += step * axes) for (let a = 0; a < axes; a++) { const v = Math.abs(int16Arr[i + a] * scale); if (v > maxAbs) maxAbs = v; }
     for (let a = 0; a < axes; a++) {
-      ctx.strokeStyle = colors[a % colors.length]; ctx.lineWidth = 1.4; ctx.beginPath();
-      let first = true;
+      ctx.strokeStyle = colors[a % colors.length]; ctx.lineWidth = 1.4; ctx.beginPath(); let first = true;
       for (let s = 0; s < totalSamples; s += step) {
         const x = (s / totalSamples) * W, y = H / 2 - ((int16Arr[s * axes + a] * scale) / maxAbs) * (H * 0.42);
         if (first) { ctx.moveTo(x, y); first = false; } else ctx.lineTo(x, y);
@@ -1057,13 +1022,9 @@
     }
   }
 
-  // ===================== DASHBOARD RENDER =====================
-  function updateDashboard(loc) {
-    const idx = loc.index;
-    const feat = extractFeaturesAndSpectra(loc);
-    const diag = diagnosePoint(idx, feat);
-    const prof = getActiveProfile();
-    const label = prof.points[idx - 1] || loc.name;
+  function renderFinalPoint(A) {
+    const idx = A.pointIdx, feat = finalizeAccumToFeatures(A), diag = diagnosePoint(idx, feat);
+    const prof = getActiveProfile(), label = prof.points[idx - 1] || A.locName || `PT ${idx}`;
 
     currentRunPoints[idx] = {
       name: label, vector: feat.vector,
@@ -1110,28 +1071,25 @@
     $("mHallRms").textContent = `RMS: ${fmt(feat.hallRmsTot, 3)} mT (${feat.fLine}/${feat.fLine * 2} Hz)`;
     $("mTemp").textContent = feat.irC !== null ? `${fmt(feat.irC, 1)} °C` : "OFF";
     $("mKDist").textContent = diag.distance !== null ? diag.distance.toFixed(2) : "--";
-    $("mClusterInfo").textContent = diag.hasBaseline ? `Cluster: ${diag.status}` : `Samples avg: ${feat.avgSamples}`;
+    $("mClusterInfo").textContent = `${feat.avgSamples} blk · ${feat.uniqueVibHashes} uniq`;
 
     const bPt = baselines[currentMachine()]?.points?.[idx];
     if (feat.spectra.vib) {
-      drawSpectrum("canvasVibFft", feat.spectra.vib, bPt?.vibCompact, [
-        { freq: feat.f1x, label: "1X", color: "#f59e0b" }, { freq: feat.f2x, label: "2X", color: "#ef4444" }
-      ], "#38bdf8");
-      $("cVibFftInfo").textContent = `Δf = ${feat.spectra.vib.df.toFixed(2)} Hz`;
+      drawSpectrum("canvasVibFft", feat.spectra.vib, bPt?.vibCompact, [{ freq: feat.f1x, label: "1X", color: "#f59e0b" }, { freq: feat.f2x, label: "2X", color: "#ef4444" }], "#38bdf8");
+      $("cVibFftInfo").textContent = `avg(${A.vibCount}) · Δf=${feat.spectra.vib.df.toFixed(2)} Hz`;
     }
     if (feat.spectra.mic) {
       drawSpectrum("canvasMicFft", feat.spectra.mic, null, [], "#22c55e");
-      $("cMicFftInfo").textContent = `Welch 2048-pt · Δf = ${feat.spectra.mic.df.toFixed(1)} Hz`;
+      $("cMicFftInfo").textContent = `avg(${A.micCount}) · Δf=${feat.spectra.mic.df.toFixed(1)} Hz`;
     }
     if (feat.spectra.hall) {
-      drawSpectrum("canvasHallFft", feat.spectra.hall, null, [
-        { freq: feat.fLine, label: `${feat.fLine}`, color: "#f59e0b" }, { freq: feat.fLine * 2, label: `${feat.fLine * 2}`, color: "#ef4444" }
-      ], "#a78bfa");
-      $("cHallFftInfo").textContent = `Δf = ${feat.spectra.hall.df.toFixed(2)} Hz`;
+      drawSpectrum("canvasHallFft", feat.spectra.hall, null, [{ freq: feat.fLine, label: `${feat.fLine}`, color: "#f59e0b" }, { freq: feat.fLine * 2, label: `${feat.fLine * 2}`, color: "#ef4444" }], "#a78bfa");
+      $("cHallFftInfo").textContent = `avg(${A.hallCount}) · Δf=${feat.spectra.hall.df.toFixed(2)} Hz`;
     }
-    if (feat.raw.vib) { drawMultiAxis("canvasVib", feat.raw.vib.arr, feat.raw.vib.axes, feat.raw.vib.scale); $("cVibInfo").textContent = `${feat.raw.vib.n} samples @ ${feat.raw.vib.fs} Hz`; }
-    if (feat.raw.mic) { drawMultiAxis("canvasMic", feat.raw.mic.arr, 1, feat.raw.mic.scale); $("cMicInfo").textContent = `${feat.raw.mic.n} samples @ ${feat.raw.mic.fs} Hz`; }
-    if (feat.raw.hall) { drawMultiAxis("canvasHall", feat.raw.hall.arr, feat.raw.hall.axes, feat.raw.hall.scale); $("cHallInfo").textContent = `${feat.raw.hall.n} samples @ ${feat.raw.hall.fs} Hz`; }
+    if (feat.raw.vib)  { drawMultiAxis("canvasVib",  feat.raw.vib.arr,  feat.raw.vib.axes,  feat.raw.vib.scale);  $("cVibInfo").textContent  = `${feat.raw.vib.n} @ ${feat.raw.vib.fs} Hz`; }
+    if (feat.raw.mic)  { drawMultiAxis("canvasMic",  feat.raw.mic.arr,  1,                  feat.raw.mic.scale);  $("cMicInfo").textContent  = `${feat.raw.mic.n} @ ${feat.raw.mic.fs} Hz`; }
+    if (feat.raw.hall) { drawMultiAxis("canvasHall", feat.raw.hall.arr, feat.raw.hall.axes, feat.raw.hall.scale); $("cHallInfo").textContent = `${feat.raw.hall.n} @ ${feat.raw.hall.fs} Hz`; }
+    log(`Finalized ${label}: ${diag.status} (${diag.score ?? "--"}%) · ${feat.avgSamples} blk avg · ${feat.uniqueVibHashes} unique vib hashes`);
   }
 
   // ===================== TRANSPORTS =====================
@@ -1142,31 +1100,19 @@
     const writer = port.writable.getWriter(), reader = port.readable.getReader();
     let keepReading = true;
     (async () => {
-      try {
-        while (keepReading) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          if (value) onDataChunk(decoder.decode(value, { stream: true }));
-        }
-      } catch (e) { if (keepReading) log("Read error: " + e.message); }
+      try { while (keepReading) { const { value, done } = await reader.read(); if (done) break; if (value) onDataChunk(decoder.decode(value, { stream: true })); } }
+      catch (e) { if (keepReading) log("Read error: " + e.message); }
       finally { reader.releaseLock(); }
     })();
     return {
       type: "Web Serial",
       async write(text) { await writer.write(encoder.encode(text)); },
-      async close() {
-        keepReading = false;
-        try { await reader.cancel(); } catch {}
-        try { writer.releaseLock(); } catch {}
-        try { await port.close(); } catch {}
-      }
+      async close() { keepReading = false; try { await reader.cancel(); } catch {} try { writer.releaseLock(); } catch {} try { await port.close(); } catch {} }
     };
   }
 
   async function connectWebUSB() {
-    const device = await navigator.usb.requestDevice({
-      filters: $("showAll").checked ? [] : [{ vendorId: 0x303A }, { classCode: 0x02 }]
-    });
+    const device = await navigator.usb.requestDevice({ filters: $("showAll").checked ? [] : [{ vendorId: 0x303A }, { classCode: 0x02 }] });
     await device.open();
     if (device.configuration === null) await device.selectConfiguration(1);
     let ctrlIf = null, dataIf = null, epIn = null, epOut = null;
@@ -1175,10 +1121,7 @@
         if (alt.interfaceClass === 0x02 && ctrlIf === null) ctrlIf = iface.interfaceNumber;
         if (alt.interfaceClass === 0x0A && dataIf === null) {
           dataIf = iface.interfaceNumber;
-          for (const ep of alt.endpoints) {
-            if (ep.direction === "in" && ep.type === "bulk") epIn = ep.endpointNumber;
-            if (ep.direction === "out" && ep.type === "bulk") epOut = ep.endpointNumber;
-          }
+          for (const ep of alt.endpoints) { if (ep.direction === "in" && ep.type === "bulk") epIn = ep.endpointNumber; if (ep.direction === "out" && ep.type === "bulk") epOut = ep.endpointNumber; }
         }
       }
     }
@@ -1191,19 +1134,16 @@
     try {
       await device.controlTransferOut({ requestType: "class", recipient: "interface", request: 0x20, value: 0, index: idx }, lineCoding);
       await device.controlTransferOut({ requestType: "class", recipient: "interface", request: 0x22, value: 0x03, index: idx });
-    } catch (e) { log("CDC note: " + e.message); }
-    const encoder = new TextEncoder(), decoder = new TextDecoder();
-    let keepReading = true;
+    } catch {}
+    const encoder = new TextEncoder(), decoder = new TextDecoder(); let keepReading = true;
     (async () => {
       while (keepReading && device.opened) {
-        try {
-          const res = await device.transferIn(epIn, 4096);
-          if (res.status === "ok" && res.data && res.data.byteLength > 0) onDataChunk(decoder.decode(res.data, { stream: true }));
-        } catch (e) { if (keepReading) log("USB read ended: " + e.message); break; }
+        try { const res = await device.transferIn(epIn, 4096); if (res.status === "ok" && res.data && res.data.byteLength > 0) onDataChunk(decoder.decode(res.data, { stream: true })); }
+        catch { break; }
       }
     })();
     return {
-      type: "WebUSB (Android OTG)",
+      type: "WebUSB",
       async write(text) { await device.transferOut(epOut, encoder.encode(text)); },
       async close() {
         keepReading = false;
@@ -1216,46 +1156,39 @@
   }
 
   // ===================== PROTOCOL =====================
-  async function sendLine(line) {
-    if (!transport) return;
-    try { await transport.write(line + "\n"); } catch (e) { log("TX error: " + e.message); }
-  }
-  async function syncMachineToProbe() {
-    const name = currentMachine();
-    await sendLine("MACHINE " + name);
-    log(`TX: MACHINE ${name}`);
-  }
+  async function sendLine(line) { if (!transport) return; try { await transport.write(line + "\n"); } catch (e) { log("TX error: " + e.message); } }
+  async function syncMachineToProbe() { const name = currentMachine(); await sendLine("MACHINE " + name); log(`TX: MACHINE ${name}`); }
   function onDataChunk(text) {
-    rxBuffer += text;
-    let idx;
-    while ((idx = rxBuffer.indexOf("\n")) >= 0) {
-      const line = rxBuffer.slice(0, idx).trim();
-      rxBuffer = rxBuffer.slice(idx + 1);
-      if (line.length > 0) handleRxLine(line);
-    }
+    rxBuffer += text; let idx;
+    while ((idx = rxBuffer.indexOf("\n")) >= 0) { const line = rxBuffer.slice(0, idx).trim(); rxBuffer = rxBuffer.slice(idx + 1); if (line.length > 0) handleRxLine(line); }
   }
   function handleRxLine(line) {
     if (!line.startsWith("{")) { if (!line.startsWith("LIVE |")) log("PROBE: " + line); return; }
-    let obj;
-    try { obj = JSON.parse(line); } catch (e) { log("JSON error: " + e.message); return; }
+    let obj; try { obj = JSON.parse(line); } catch (e) { log("JSON error: " + e.message); return; }
     if (obj.type === "begin") {
       currentBegin = obj;
       if (typeof obj.base_vib_rms_g === "number" && Number.isFinite(obj.base_vib_rms_g)) calNoiseFloor.vibRms = obj.base_vib_rms_g;
       if (typeof obj.base_mic_dbfs === "number" && Number.isFinite(obj.base_mic_dbfs)) calNoiseFloor.micDbfs = obj.base_mic_dbfs;
       if (Array.isArray(obj.base_hall_mT) && obj.base_hall_mT.every(v => typeof v === "number" && Number.isFinite(v))) calNoiseFloor.hall = obj.base_hall_mT;
-      if (calNoiseFloor.vibRms !== null || calNoiseFloor.micDbfs !== null) {
-        log(`CAL floor active: vib=${fmt(calNoiseFloor.vibRms, 3)}g, mic=${fmt(calNoiseFloor.micDbfs, 1)}dBFS`);
-      }
-      log(`RX begin: ${obj.machine} pt ${obj.point}/${obj.points_total} (mode=${obj.mode || activeMode})`);
+      resetAccum(obj);
+      log(`RX begin: ${obj.machine} pt ${obj.point}/${obj.points_total} · expecting ${obj.blocks_total || 1} block(s)`);
+    } else if (obj.type === "block") {
+      ingestStreamedBlock(obj);
     } else if (obj.type === "location") {
-      log(`RX location: ${obj.name} (avg_samples=${obj.avg_samples || 1})`);
-      updateDashboard(obj);
+      // Backwards compatibility with v2.4 single-packet firmware
+      resetAccum({ scan_id: obj.scan_id, point: obj.index, blocks_total: 1 });
+      ingestStreamedBlock({ ...obj, block_idx: 1, total_blocks: 1 });
+      renderFinalPoint(activeAccum);
+      activeAccum = null;
     } else if (obj.type === "end") {
+      if (activeAccum && activeAccum.count > 0) {
+        renderFinalPoint(activeAccum);
+        activeAccum = null;
+      }
       sendLine(`ACK ${obj.scan_id}`);
       log(`TX: ACK ${obj.scan_id}`);
     } else if (obj.type === "reset") {
-      currentRunPoints = {};
-      refreshBaselineUI();
+      currentRunPoints = {}; activeAccum = null; refreshBaselineUI();
       if (transport) { syncMachineToProbe(); sendLine(activeMode === "BASE" ? "MODE BASE" : "MODE INSPECT"); }
       log(`RX reset (run_id=${obj.run_id}) — kept machine '${currentMachine()}'`);
     } else if (obj.type === "buzzer") {
@@ -1266,215 +1199,104 @@
   // ===================== EVENTS =====================
   $("btnModeTrain").addEventListener("click", () => setMode("BASE", true));
   $("btnModeInspect").addEventListener("click", () => setMode("INSPECT", true));
-
-  $("tabFft").addEventListener("click", () => {
-    $("tabFft").classList.add("active"); $("tabRaw").classList.remove("active");
-    $("panelFft").classList.remove("hidden"); $("panelRaw").classList.add("hidden");
-  });
-  $("tabRaw").addEventListener("click", () => {
-    $("tabRaw").classList.add("active"); $("tabFft").classList.remove("active");
-    $("panelRaw").classList.remove("hidden"); $("panelFft").classList.add("hidden");
-  });
-
-  $("savedMachinesSel").addEventListener("change", () => {
-    const hasSel = !!$("savedMachinesSel").value;
-    $("btnLoadMachine").disabled = !hasSel;
-    $("btnDeleteSavedMachine").disabled = !hasSel;
-  });
-  $("btnLoadMachine").addEventListener("click", () => {
-    const name = $("savedMachinesSel").value;
-    if (name) loadSavedMachine(name);
-  });
+  $("tabFft").addEventListener("click", () => { $("tabFft").classList.add("active"); $("tabRaw").classList.remove("active"); $("panelFft").classList.remove("hidden"); $("panelRaw").classList.add("hidden"); });
+  $("tabRaw").addEventListener("click", () => { $("tabRaw").classList.add("active"); $("tabFft").classList.remove("active"); $("panelRaw").classList.remove("hidden"); $("panelFft").classList.add("hidden"); });
+  $("savedMachinesSel").addEventListener("change", () => { const h = !!$("savedMachinesSel").value; $("btnLoadMachine").disabled = !h; $("btnDeleteSavedMachine").disabled = !h; });
+  $("btnLoadMachine").addEventListener("click", () => { const n = $("savedMachinesSel").value; if (n) loadSavedMachine(n); });
   $("btnDeleteSavedMachine").addEventListener("click", () => {
-    const name = $("savedMachinesSel").value;
-    if (!name || !baselines[name]) return;
-    if (!confirm(`Delete saved machine "${name}" and its baseline?`)) return;
-    delete baselines[name];
-    if (currentMachine() === name) currentRunPoints = {};
-    saveBaselinesToStorage();
-    log(`Deleted saved machine: ${name}`);
+    const n = $("savedMachinesSel").value; if (!n || !baselines[n] || !confirm(`Delete saved machine "${n}"?`)) return;
+    delete baselines[n]; if (currentMachine() === n) currentRunPoints = {}; saveBaselinesToStorage(); log(`Deleted: ${n}`);
   });
   $("machineInput").addEventListener("input", refreshBaselineUI);
-
-  $("machineType").addEventListener("change", () => {
-    const isCustom = $("machineType").value === "__custom__";
-    $("customTypeForm").classList.toggle("hidden", !isCustom);
-    if (!isCustom && transport) syncMachineToProbe();
-  });
-
+  $("machineType").addEventListener("change", () => { const c = $("machineType").value === "__custom__"; $("customTypeForm").classList.toggle("hidden", !c); if (!c && transport) syncMachineToProbe(); });
   $("btnSaveCustomType").addEventListener("click", () => {
-    const label = $("ctName").value.trim();
-    if (!label) return alert("Enter a custom machine type name.");
+    const label = $("ctName").value.trim(); if (!label) return alert("Enter a custom machine type name.");
     const key = "custom_" + label.toLowerCase().replace(/[^a-z0-9]+/g, "_");
-    const profile = {
-      label,
-      points: [
-        ($("ctP1").value.trim() || "MOTOR DE").toUpperCase().slice(0, 15),
-        ($("ctP2").value.trim() || "MOTOR NDE").toUpperCase().slice(0, 15),
-        ($("ctP3").value.trim() || "DRIVEN DE").toUpperCase().slice(0, 15)
-      ],
-      checkElectrical: $("ctElec").checked
-    };
-    const saved = JSON.parse(localStorage.getItem(CUSTOM_TYPES_KEY) || "{}");
-    saved[key] = profile; localStorage.setItem(CUSTOM_TYPES_KEY, JSON.stringify(saved));
+    const profile = { label, points: [($("ctP1").value.trim() || "MOTOR DE").toUpperCase().slice(0, 15), ($("ctP2").value.trim() || "MOTOR NDE").toUpperCase().slice(0, 15), ($("ctP3").value.trim() || "DRIVEN DE").toUpperCase().slice(0, 15)], checkElectrical: $("ctElec").checked };
+    const saved = JSON.parse(localStorage.getItem(CUSTOM_TYPES_KEY) || "{}"); saved[key] = profile; localStorage.setItem(CUSTOM_TYPES_KEY, JSON.stringify(saved));
     MACHINE_PROFILES[key] = profile;
     const sel = $("machineType");
-    if (!sel.querySelector(`option[value="${key}"]`)) {
-      const opt = document.createElement("option"); opt.value = key; opt.textContent = label;
-      sel.insertBefore(opt, sel.querySelector('option[value="__custom__"]'));
-    }
-    sel.value = key; $("customTypeForm").classList.add("hidden");
-    if (transport) syncMachineToProbe();
-    log(`Saved custom machine type: ${label}`);
+    if (!sel.querySelector(`option[value="${key}"]`)) { const opt = document.createElement("option"); opt.value = key; opt.textContent = label; sel.insertBefore(opt, sel.querySelector('option[value="__custom__"]')); }
+    sel.value = key; $("customTypeForm").classList.add("hidden"); if (transport) syncMachineToProbe(); log(`Saved custom type: ${label}`);
   });
-
-  // ONE-CLICK SAVE ALL 3 POINTS TO LOCALSTORAGE HEALTHY BASELINE
   $("btnSaveBaseline").addEventListener("click", () => {
-    const m = currentMachine();
-    if (Object.keys(currentRunPoints).length < NUM_POINTS) return;
-    baselines[m] = {
-      machine: m,
-      machineType: $("machineType").value,
-      rpm: Number($("rpmInput").value) || 1440,
-      lineFreq: Number($("lineFreqInput").value) || 50,
-      savedAt: new Date().toISOString(),
-      points: { ...currentRunPoints }
-    };
-    saveBaselinesToStorage();
-    $("savedMachinesSel").value = m;
-    $("btnLoadMachine").disabled = false;
-    $("btnDeleteSavedMachine").disabled = false;
-    log(`Saved complete 3-point healthy baseline for ${m} locally (DE, NDE, Driven DE)!`);
-    setMode("INSPECT", true);
+    const m = currentMachine(); if (Object.keys(currentRunPoints).length < NUM_POINTS) return;
+    baselines[m] = { machine: m, machineType: $("machineType").value, rpm: Number($("rpmInput").value) || 1440, lineFreq: Number($("lineFreqInput").value) || 50, savedAt: new Date().toISOString(), points: { ...currentRunPoints } };
+    saveBaselinesToStorage(); $("savedMachinesSel").value = m; $("btnLoadMachine").disabled = false; $("btnDeleteSavedMachine").disabled = false;
+    log(`Saved 3-point baseline for ${m}`); setMode("INSPECT", true);
   });
-
-  $("btnExportBaseline").addEventListener("click", () => {
-    const ts = new Date().toISOString().replace(/[:.]/g, "-");
-    downloadJsonFile(baselines, `factorypulse_baselines_${ts}.json`);
-    log(`Exported baselines.`);
-  });
+  $("btnExportBaseline").addEventListener("click", () => downloadJsonFile(baselines, `factorypulse_baselines_${new Date().toISOString().replace(/[:.]/g, "-")}.json`));
   $("btnImportBaseline").addEventListener("click", () => $("importFile").click());
-  $("importFile").addEventListener("change", async (ev) => {
-    const file = ev.target.files?.[0]; if (!file) return;
-    try { baselines = { ...baselines, ...JSON.parse(await file.text()) }; saveBaselinesToStorage(); log(`Imported baselines from ${file.name}`); }
+  $("importFile").addEventListener("change", async ev => {
+    const f = ev.target.files?.[0]; if (!f) return;
+    try { baselines = { ...baselines, ...JSON.parse(await f.text()) }; saveBaselinesToStorage(); log(`Imported baselines from ${f.name}`); }
     catch (e) { log("Import failed: " + e.message); }
     ev.target.value = "";
   });
-  $("btnDeleteBaseline").addEventListener("click", () => {
-    const m = currentMachine();
-    if (!baselines[m]) return;
-    if (!confirm(`Clear baseline for "${m}"?`)) return;
-    delete baselines[m];
-    saveBaselinesToStorage();
-    log(`Deleted baseline for ${m}`);
-  });
-
+  $("btnDeleteBaseline").addEventListener("click", () => { const m = currentMachine(); if (!baselines[m] || !confirm(`Clear baseline for "${m}"?`)) return; delete baselines[m]; saveBaselinesToStorage(); log(`Cleared baseline for ${m}`); });
   $("btnConnect").addEventListener("click", async () => {
     try {
-      const hasSerial = "serial" in navigator, hasUsb = "usb" in navigator;
-      let method = $("transportSel").value;
-      if (method === "auto") method = (isAndroid && hasUsb) ? "usb" : (hasSerial ? "serial" : "usb");
-      if (method === "usb" && !hasUsb) throw new Error("WebUSB unavailable.");
-      if (method === "serial" && !hasSerial) throw new Error("Web Serial unavailable.");
-      transport = method === "usb" ? await connectWebUSB() : await connectWebSerial();
-      rxBuffer = ""; setConnectedUI(true, transport.type);
-      log(`Connected via ${transport.type}`);
-      await sendLine("HELLO");
-      await syncMachineToProbe();
-      await sendLine(activeMode === "BASE" ? "MODE BASE" : "MODE INSPECT");
+      const hasS = "serial" in navigator, hasU = "usb" in navigator; let m = $("transportSel").value;
+      if (m === "auto") m = (isAndroid && hasU) ? "usb" : (hasS ? "serial" : "usb");
+      if (m === "usb" && !hasU) throw new Error("WebUSB unavailable.");
+      if (m === "serial" && !hasS) throw new Error("Web Serial unavailable.");
+      transport = m === "usb" ? await connectWebUSB() : await connectWebSerial();
+      rxBuffer = ""; setConnectedUI(true, transport.type); log(`Connected via ${transport.type}`);
+      await sendLine("HELLO"); await syncMachineToProbe(); await sendLine(activeMode === "BASE" ? "MODE BASE" : "MODE INSPECT");
       helloTimer = setInterval(() => sendLine("HELLO"), 1500);
-    } catch (e) { log("Connect failed: " + explainError(e)); setConnectedUI(false); }
+    } catch (e) { log("Connect failed: " + e.message); setConnectedUI(false); }
   });
-
   $("btnDisconnect").addEventListener("click", async () => {
     if (helloTimer) { clearInterval(helloTimer); helloTimer = null; }
     if (transport) { await sendLine("DISCONNECT"); await transport.close(); transport = null; }
-    setConnectedUI(false); log("Disconnected from probe.");
+    setConnectedUI(false); log("Disconnected.");
   });
-
   $("btnMute").addEventListener("click", async () => { isMuted = !isMuted; updateMuteUI(); await sendLine(isMuted ? "BUZZER 0" : "BUZZER 1"); });
-  $("btnSetMachine").addEventListener("click", async () => {
-    await syncMachineToProbe();
-    await sendLine(activeMode === "BASE" ? "MODE BASE" : "MODE INSPECT");
-    currentRunPoints = {};
-    refreshBaselineUI();
-  });
-
-  $("btnDownload").addEventListener("click", () => {
-    if (!capturedScans.length) return;
-    const ts = new Date().toISOString().replace(/[:.]/g, "-");
-    downloadJsonFile(capturedScans, `factorypulse_diag_${ts}.json`);
-    log(`Downloaded ${capturedScans.length} scan(s).`);
-  });
+  $("btnSetMachine").addEventListener("click", async () => { await syncMachineToProbe(); await sendLine(activeMode === "BASE" ? "MODE BASE" : "MODE INSPECT"); currentRunPoints = {}; refreshBaselineUI(); });
+  $("btnDownload").addEventListener("click", () => { if (capturedScans.length) downloadJsonFile(capturedScans, `factorypulse_diag_${new Date().toISOString().replace(/[:.]/g, "-")}.json`); });
   $("btnClearLog").addEventListener("click", () => { $("logBox").textContent = ""; });
 
-  // ===================== AGENTIC AI (PROVIDER-AGNOSTIC + OFFLINE FALLBACK) =====================
+  // ===================== AGENTIC AI (3-POINT AVERAGE) =====================
   const FACTORY_SCHEDULE = [
     { machine: "ALL", day: "Today",    window: "18:00 - 19:00", reason: "Shift B handover break" },
     { machine: "ALL", day: "Tomorrow", window: "13:00 - 14:00", reason: "Lunch downtime slot" },
     { machine: "ALL", day: "Sunday",   window: "09:00 - 12:00", reason: "Planned weekly maintenance" }
   ];
   const SPARE_PARTS = {
-    "unbalance":  { part: "Balancing Weights / Fan Kit", qty: 5, timeHrs: 1.0 },
-    "misalign":   { part: "Coupling Spider / Shim Kit",  qty: 3, timeHrs: 1.5 },
-    "bearing":    { part: "6205-2RS Bearing + Grease",   qty: 4, timeHrs: 2.0 },
-    "electrical": { part: "Terminal Lug / Contactor",    qty: 2, timeHrs: 1.0 },
-    "overheat":   { part: "Cooling Fan / Thermal Paste", qty: 3, timeHrs: 1.0 },
-    "default":    { part: "Standard Inspection Kit",     qty: 10, timeHrs: 0.5 }
+    unbalance:  { part: "Balancing Weights / Fan Kit", qty: 5, timeHrs: 1.0 },
+    misalign:   { part: "Coupling Spider / Shim Kit",  qty: 3, timeHrs: 1.5 },
+    bearing:    { part: "6205-2RS Bearing + Grease",   qty: 4, timeHrs: 2.0 },
+    electrical: { part: "Terminal Lug / Contactor",    qty: 2, timeHrs: 1.0 },
+    overheat:   { part: "Cooling Fan / Thermal Paste", qty: 3, timeHrs: 1.0 },
+    default:    { part: "Standard Inspection Kit",     qty: 10, timeHrs: 0.5 }
   };
   let lastAgentDraft = "";
-
   function loadAiConfig() {
     try {
       const cfg = JSON.parse(localStorage.getItem(AI_CONFIG_KEY) || "{}");
       const prov = cfg.provider || "gemini";
-      $("aiProvider").value = prov;
-      $("aiModelInput").value = cfg.model || AI_PRESETS[prov].model;
-      $("aiEndpointInput").value = cfg.endpoint || AI_PRESETS[prov].endpoint;
-      $("aiKeyInput").value = cfg.apiKey || "";
-    } catch {
-      $("aiProvider").value = "gemini";
-      $("aiModelInput").value = AI_PRESETS.gemini.model;
-      $("aiEndpointInput").value = AI_PRESETS.gemini.endpoint;
-    }
+      $("aiProvider").value = prov; $("aiModelInput").value = cfg.model || AI_PRESETS[prov].model;
+      $("aiEndpointInput").value = cfg.endpoint || AI_PRESETS[prov].endpoint; $("aiKeyInput").value = cfg.apiKey || "";
+    } catch { $("aiProvider").value = "gemini"; $("aiModelInput").value = AI_PRESETS.gemini.model; $("aiEndpointInput").value = AI_PRESETS.gemini.endpoint; }
   }
-  $("aiProvider").addEventListener("change", () => {
-    const preset = AI_PRESETS[$("aiProvider").value] || AI_PRESETS.custom;
-    $("aiModelInput").value = preset.model;
-    $("aiEndpointInput").value = preset.endpoint;
-  });
+  $("aiProvider").addEventListener("change", () => { const p = AI_PRESETS[$("aiProvider").value] || AI_PRESETS.custom; $("aiModelInput").value = p.model; $("aiEndpointInput").value = p.endpoint; });
   $("btnSaveAiConfig").addEventListener("click", () => {
     const cfg = { provider: $("aiProvider").value, model: $("aiModelInput").value.trim(), endpoint: $("aiEndpointInput").value.trim(), apiKey: $("aiKeyInput").value.trim() };
-    localStorage.setItem(AI_CONFIG_KEY, JSON.stringify(cfg));
-    log(`Saved AI config: ${cfg.provider} / ${cfg.model || "(no model)"}`);
+    localStorage.setItem(AI_CONFIG_KEY, JSON.stringify(cfg)); log(`Saved AI config: ${cfg.provider} / ${cfg.model}`);
   });
-
   function getLatestCycleSummary() {
-    const byPoint = {};
-    for (const s of capturedScans) if (s.location_index >= 1 && s.location_index <= NUM_POINTS) byPoint[s.location_index] = s;
+    const byPoint = {}; for (const s of capturedScans) if (s.location_index >= 1 && s.location_index <= NUM_POINTS) byPoint[s.location_index] = s;
     const pts = Object.values(byPoint).sort((a, b) => a.location_index - b.location_index);
     return pts.length > 0 ? pts : [capturedScans[capturedScans.length - 1]];
   }
-
   function agent1_Investigate(cycleScans) {
     const scored = cycleScans.filter(s => typeof s.diagnosis?.score === "number" && Number.isFinite(s.diagnosis.score));
-    const avgScore = scored.length > 0
-      ? Math.round(scored.reduce((sum, s) => sum + s.diagnosis.score, 0) / scored.length)
-      : null;
-
+    const avgScore = scored.length > 0 ? Math.round(scored.reduce((sum, s) => sum + s.diagnosis.score, 0) / scored.length) : null;
     let status = "NO BASELINE";
-    if (avgScore !== null) {
-      if (avgScore < 45) status = "CRITICAL";
-      else if (avgScore < 68) status = "WARNING";
-      else if (avgScore < 85) status = "WATCH";
-      else status = "HEALTHY";
-    } else if (cycleScans.some(s => s.diagnosis?.status === "TRAINING")) {
-      status = "TRAINING";
-    }
-
+    if (avgScore !== null) { if (avgScore < 45) status = "CRITICAL"; else if (avgScore < 68) status = "WARNING"; else if (avgScore < 85) status = "WATCH"; else status = "HEALTHY"; }
+    else if (cycleScans.some(s => s.diagnosis?.status === "TRAINING")) status = "TRAINING";
     const faults = Array.from(new Set(cycleScans.flatMap(s => (s.diagnosis?.faults || []).map(f => f.title)))).join(", ") || "None";
     const breakdown = cycleScans.map(s => `${s.location_name || `Pt ${s.location_index}`}: ${s.diagnosis?.score ?? "--"}%`).join(" | ");
-
     let urgency = "Routine monitoring.";
     if (status === "CRITICAL") urgency = "HIGH — Stop or inspect immediately.";
     else if (status === "WARNING") urgency = "MEDIUM — Schedule maintenance within 24–48 hrs.";
@@ -1488,92 +1310,61 @@
     return { slot, summary: `${slot.day}, ${slot.window} (${slot.reason}) for ${machineName}.` };
   }
   function agent3_ActionPlan(inv, sched) {
-    const fLow = inv.faults.toLowerCase();
-    let key = "default";
-    if (fLow.includes("unbalance")) key = "unbalance";
-    else if (fLow.includes("misalign") || fLow.includes("looseness")) key = "misalign";
-    else if (fLow.includes("bearing")) key = "bearing";
-    else if (fLow.includes("electrical") || fLow.includes("winding")) key = "electrical";
-    else if (fLow.includes("overheat") || fLow.includes("thermal")) key = "overheat";
-    const sp = SPARE_PARTS[key], stockMsg = sp.qty > 0 ? `In stock (${sp.qty} units)` : "OUT OF STOCK";
+    const f = inv.faults.toLowerCase(); let k = "default";
+    if (f.includes("unbalance")) k = "unbalance"; else if (f.includes("misalign") || f.includes("looseness")) k = "misalign";
+    else if (f.includes("bearing")) k = "bearing"; else if (f.includes("electrical") || f.includes("winding")) k = "electrical"; else if (f.includes("overheat") || f.includes("thermal")) k = "overheat";
+    const sp = SPARE_PARTS[k], stockMsg = sp.qty > 0 ? `In stock (${sp.qty} units)` : "OUT OF STOCK";
     return { part: sp.part, stockMsg, plan: `1) Check ${sp.part} [${stockMsg}]\n2) Service ${sched.slot.day} ${sched.slot.window} (~${sp.timeHrs} hr)\n3) Re-scan with FactoryPulse.` };
   }
   function agent4_DraftAlert(machineName, inv, sched, plan) {
     return `[FactoryPulse Alert]\nMachine: ${machineName} (3-Point Avg: ${inv.score ?? "--"}%)\nPoints: ${inv.breakdown}\nStatus: ${inv.status}\nFault: ${inv.faults}\nWindow: ${sched.slot.day} ${sched.slot.window}\nPart: ${plan.part} — ${plan.stockMsg}`;
   }
-
   function buildAgentPrompt(machineName, cycleScans) {
-    const condensed = cycleScans.map(s => ({
-      point: s.location_name || `Point ${s.location_index}`,
-      status: s.diagnosis?.status, health_score: s.diagnosis?.score, k_distance: s.diagnosis?.distance,
-      faults: (s.diagnosis?.faults || []).map(f => `${f.title}: ${f.detail}`),
-      vibRms: s.features?.vibRmsTot, vib1x: s.features?.vib1x, vib2x: s.features?.vib2x,
-      vibKurt: s.features?.vibKurtMax, micDbfs: s.features?.micDbfs, irTempC: s.features?.irC
-    }));
-    const avgSummary = agent1_Investigate(cycleScans);
+    const condensed = cycleScans.map(s => ({ point: s.location_name || `Point ${s.location_index}`, status: s.diagnosis?.status, health_score: s.diagnosis?.score, k_distance: s.diagnosis?.distance, faults: (s.diagnosis?.faults || []).map(f => `${f.title}: ${f.detail}`), vibRms: s.features?.vibRmsTot, vib1x: s.features?.vib1x, vib2x: s.features?.vib2x, vibKurt: s.features?.vibKurtMax, micDbfs: s.features?.micDbfs, irTempC: s.features?.irC }));
+    const avg = agent1_Investigate(cycleScans);
     return `You are FactoryPulse's 4-stage predictive maintenance Agentic AI.
-Analyze all 3 points together (DE, NDE, Driven DE) and base the overall severity strictly on the 3-point average (${avgSummary.score ?? "--"}% -> ${avgSummary.status}), not just the single worst point.
+Analyze all 3 points together (DE, NDE, Driven DE) and base overall severity strictly on the 3-point average (${avg.score ?? "--"}% -> ${avg.status}).
 Machine: ${machineName}
 3-Point Summary: ${JSON.stringify(condensed)}
 Schedule: ${JSON.stringify(FACTORY_SCHEDULE)}
 Spare Parts: ${JSON.stringify(SPARE_PARTS)}
 Respond STRICTLY as raw JSON with 4 string keys: "investigation", "schedule", "action_plan", "whatsapp_draft".`;
   }
-
   function extractJsonObject(rawText) {
     const cleaned = rawText.trim().replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
-    const start = cleaned.indexOf("{"), end = cleaned.lastIndexOf("}");
-    if (start < 0 || end <= start) throw new Error("No JSON object found.");
-    const parsed = JSON.parse(cleaned.slice(start, end + 1));
-    for (const k of ["investigation", "schedule", "action_plan", "whatsapp_draft"]) {
-      if (!parsed[k] || typeof parsed[k] !== "string") throw new Error(`Missing field: ${k}`);
-    }
-    return parsed;
+    const s = cleaned.indexOf("{"), e = cleaned.lastIndexOf("}");
+    if (s < 0 || e <= s) throw new Error("No JSON object found.");
+    const p = JSON.parse(cleaned.slice(s, e + 1));
+    for (const k of ["investigation", "schedule", "action_plan", "whatsapp_draft"]) if (!p[k] || typeof p[k] !== "string") throw new Error(`Missing field: ${k}`);
+    return p;
   }
-
   async function callAnyLLM(provider, endpoint, model, apiKey, prompt) {
     let rawText = "";
     if (provider === "gemini") {
-      const url = endpoint.replace("{model}", encodeURIComponent(model)) + `?key=${encodeURIComponent(apiKey)}`;
-      const res = await fetch(url, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2 } })
-      });
+      const res = await fetch(endpoint.replace("{model}", encodeURIComponent(model)) + `?key=${encodeURIComponent(apiKey)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2 } }) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       rawText = (await res.json())?.candidates?.[0]?.content?.parts?.[0]?.text || "";
     } else {
-      const headers = { "Content-Type": "application/json" };
-      if (apiKey) headers["Authorization"] = `Bearer ${apiKey}`;
-      const res = await fetch(endpoint, {
-        method: "POST", headers,
-        body: JSON.stringify({ model, messages: [{ role: "system", content: "Respond strictly in valid JSON." }, { role: "user", content: prompt }], temperature: 0.2 })
-      });
+      const headers = { "Content-Type": "application/json" }; if (apiKey) headers["Authorization"] = `Bearer ${apiKey}`;
+      const res = await fetch(endpoint, { method: "POST", headers, body: JSON.stringify({ model, messages: [{ role: "system", content: "Respond strictly in valid JSON." }, { role: "user", content: prompt }], temperature: 0.2 }) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       rawText = (await res.json())?.choices?.[0]?.message?.content || "";
     }
     return extractJsonObject(rawText);
   }
-
   $("btnRunAgents").addEventListener("click", async () => {
     if (!capturedScans.length) return;
     const cycleScans = getLatestCycleSummary(), machineName = currentMachine();
-    const provider = $("aiProvider").value, model = $("aiModelInput").value.trim();
-    const endpoint = $("aiEndpointInput").value.trim(), apiKey = $("aiKeyInput").value.trim();
-    const badge = $("agentBadge");
-    $("btnRunAgents").disabled = true;
-    const canCallLive = endpoint && model && (provider === "ollama" || provider === "custom" || apiKey);
-    badge.textContent = canCallLive ? `REASONING (${model})...` : "RUNNING (OFFLINE)...";
-    badge.className = "badge watch";
+    const provider = $("aiProvider").value, model = $("aiModelInput").value.trim(), endpoint = $("aiEndpointInput").value.trim(), apiKey = $("aiKeyInput").value.trim();
+    const badge = $("agentBadge"); $("btnRunAgents").disabled = true;
+    const canLive = endpoint && model && (provider === "ollama" || provider === "custom" || apiKey);
+    badge.textContent = canLive ? `REASONING (${model})...` : "RUNNING (OFFLINE)..."; badge.className = "badge watch";
     let usedMode = "OFFLINE FALLBACK", out1, out2, out3, out4;
-    if (canCallLive) {
+    if (canLive) {
       const prompt = buildAgentPrompt(machineName, cycleScans);
-      for (let attempt = 1; attempt <= 2; attempt++) {
-        try {
-          log(`Agentic AI: calling ${provider} / ${model} (attempt ${attempt}/2)...`);
-          const ai = await callAnyLLM(provider, endpoint, model, apiKey, prompt);
-          out1 = ai.investigation; out2 = ai.schedule; out3 = ai.action_plan; out4 = ai.whatsapp_draft;
-          usedMode = `LIVE LLM: ${model}`; break;
-        } catch (err) { log(`LLM attempt ${attempt} failed: ${err.message}`); }
+      for (let i = 1; i <= 2; i++) {
+        try { const ai = await callAnyLLM(provider, endpoint, model, apiKey, prompt); out1 = ai.investigation; out2 = ai.schedule; out3 = ai.action_plan; out4 = ai.whatsapp_draft; usedMode = `LIVE LLM: ${model}`; break; }
+        catch (err) { log(`LLM attempt ${i} failed: ${err.message}`); }
       }
     }
     if (!usedMode.startsWith("LIVE LLM")) {
@@ -1581,14 +1372,11 @@ Respond STRICTLY as raw JSON with 4 string keys: "investigation", "schedule", "a
       out1 = `Overall Severity: ${a1.status} (${a1.score ?? "--"}% avg across ${a1.pointCount} pt(s))\nBreakdown: ${a1.breakdown}\nFault: ${a1.faults}\n${a1.urgency}`;
       out2 = a2.summary; out3 = a3.plan; out4 = agent4_DraftAlert(machineName, a1, a2, a3);
     }
-    lastAgentDraft = out4;
-    $("agentOutputs").classList.remove("hidden");
+    lastAgentDraft = out4; $("agentOutputs").classList.remove("hidden");
     $("ag1Out").textContent = out1; $("ag2Out").textContent = out2; $("ag3Out").textContent = out3; $("ag4Out").textContent = out4;
     badge.textContent = `AWAITING APPROVAL (${usedMode})`; badge.className = "badge warning";
     $("btnApproveSend").disabled = false; $("btnRunAgents").disabled = false;
-    log(`Agentic AI finished via ${usedMode}`);
   });
-
   $("btnApproveSend").addEventListener("click", () => {
     if (!lastAgentDraft) return;
     window.open(`https://wa.me/?text=${encodeURIComponent(lastAgentDraft)}`, "_blank");
