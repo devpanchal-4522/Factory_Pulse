@@ -311,7 +311,7 @@
       </div>
       <div class="field" style="flex:1.5;min-width:170px;">
         <label>Model ID</label>
-        <input id="aiModelInput" type="text" placeholder="e.g. gemini-2.5-flash" />
+        <input id="aiModelInput" type="text" placeholder="e.g. gemini-3.5-flash-lite" />
       </div>
     </div>
 
@@ -464,7 +464,7 @@
   const $ = id => document.getElementById(id);
 
   const AI_PRESETS = {
-    gemini: { endpoint: "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", model: "gemini-2.5-flash" },
+    gemini: { endpoint: "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", model: "gemini-3.5-flash-lite" },
     nvidia: { endpoint: "https://integrate.api.nvidia.com/v1/chat/completions", model: "meta/llama-3.1-70b-instruct" },
     openai: { endpoint: "https://api.openai.com/v1/chat/completions", model: "gpt-4o-mini" },
     groq:   { endpoint: "https://api.groq.com/openai/v1/chat/completions", model: "llama-3.3-70b-versatile" },
@@ -506,7 +506,7 @@
   let rxBuffer = "";
   let currentBegin = null;
   let calNoiseFloor = { vibRms: null, micDbfs: null, hall: null };
-  let activeAccum = null; // accumulates v2.5 streamed 1s blocks for true FFT averaging
+  let activeAccum = null;
   let capturedScans = [];
   let currentRunPoints = {};
   let baselines = loadBaselines();
@@ -733,14 +733,7 @@
     if (floor === null || floor === undefined || !Number.isFinite(floor) || floor <= 0) return measured;
     return Math.sqrt(Math.max(0, measured * measured - floor * floor));
   }
-  function subtractMicDbfs(measuredDb, floorDb) {
-    if (measuredDb === null || measuredDb === undefined || !Number.isFinite(measuredDb)) return null;
-    if (floorDb === null || floorDb === undefined || !Number.isFinite(floorDb)) return measuredDb;
-    const pNet = Math.max(1e-12, Math.pow(10, measuredDb / 10) - Math.pow(10, floorDb / 10));
-    return Math.max(-96, 10 * Math.log10(pNet));
-  }
 
-  // Accumulate each 1s streamed block's FFT & stats
   function ingestStreamedBlock(blk) {
     if (!activeAccum || activeAccum.scanId !== blk.scan_id) {
       resetAccum({ scan_id: blk.scan_id, point: blk.index, blocks_total: blk.total_blocks });
@@ -776,7 +769,6 @@
       A.irN++;
     }
 
-    // Vibration FFT accumulation
     if (blk.vib && blk.vib.data) {
       const arr = decodeInt16Base64(blk.vib.data);
       const axes = blk.vib.axes || 3, scale = blk.vib.scale || 0.0039, fs = blk.vib.fs || 3200;
@@ -797,7 +789,6 @@
       A.vibCount++;
     }
 
-    // Acoustic Welch FFT accumulation
     if (blk.mic && blk.mic.data) {
       const arr = decodeInt16Base64(blk.mic.data);
       const scale = blk.mic.scale || (1 / 32768), fs = blk.mic.fs || 16000;
@@ -810,7 +801,6 @@
       A.micCount++;
     }
 
-    // Hall Flux FFT accumulation
     if (blk.hall && blk.hall.data) {
       const arr = decodeInt16Base64(blk.hall.data);
       const axes = blk.hall.axes || 3, scale = blk.hall.scale || 0.098, fs = blk.hall.fs || 500;
@@ -854,7 +844,7 @@
       vibPeakMax: A.vibPeakMax,
       vibKurtMax: A.vibKurtN ? A.vibKurtSum / A.vibKurtN : null,
       vibDomFreq: null, vibDomAmp: null, vib1x: 0, vib2x: 0, vib3x: 0, vibHF: 0,
-      micDbfs: subtractMicDbfs(avgMicDb, calNoiseFloor.micDbfs),
+      micDbfs: avgMicDb, // raw average — avoids -96 dBFS clamp when CAL floor > current scan
       micDomFreq: null, micHF: 0,
       hallRmsTot: subtractPowerRms(avgHallRms, floorHall),
       hall1xLine: 0, hall2xLine: 0,
@@ -862,7 +852,7 @@
       avgSamples: A.count,
       uniqueVibHashes: A.vibHashes.size,
       uniqueMicHashes: A.micHashes.size,
-      calApplied: (calNoiseFloor.vibRms !== null || calNoiseFloor.micDbfs !== null || calNoiseFloor.hall !== null),
+      calApplied: (calNoiseFloor.vibRms !== null || calNoiseFloor.hall !== null),
       spectra: {}, raw: A.lastRaw
     };
 
@@ -924,7 +914,8 @@
       Math.max(0.020, bv[3] * 0.60), Math.max(0.08, bv[4] * 0.55), 10.0,
       Math.max(0.10, bv[6] * 0.60), Math.max(0.10, bv[7] * 0.60), 10.0
     ];
-    const weights = [1.4, 1.0, 1.2, 1.1, 1.1, 0.5, prof.checkElectrical ? 0.9 : 0.2, prof.checkElectrical ? 0.9 : 0.2, 1.2];
+    // Reduced mic weight (0.15) so ambient shop noise does not trigger false alerts
+    const weights = [1.5, 1.1, 1.3, 1.2, 1.2, 0.15, prof.checkElectrical ? 0.9 : 0.2, prof.checkElectrical ? 0.9 : 0.2, 1.2];
     let sumSq = 0, wSum = 0;
     for (let i = 0; i < v.length; i++) { const z = (v[i] - bv[i]) / scales[i]; sumSq += weights[i] * z * z; wSum += weights[i]; }
     const dist = Math.sqrt(sumSq / wSum);
@@ -1175,7 +1166,6 @@
     } else if (obj.type === "block") {
       ingestStreamedBlock(obj);
     } else if (obj.type === "location") {
-      // Backwards compatibility with v2.4 single-packet firmware
       resetAccum({ scan_id: obj.scan_id, point: obj.index, blocks_total: 1 });
       ingestStreamedBlock({ ...obj, block_idx: 1, total_blocks: 1 });
       renderFinalPoint(activeAccum);
@@ -1342,12 +1332,18 @@ Respond STRICTLY as raw JSON with 4 string keys: "investigation", "schedule", "a
     let rawText = "";
     if (provider === "gemini") {
       const res = await fetch(endpoint.replace("{model}", encodeURIComponent(model)) + `?key=${encodeURIComponent(apiKey)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2 } }) });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) {
+        const errText = await res.text().catch(() => "");
+        throw new Error(`HTTP ${res.status}: ${errText.slice(0, 180)}`);
+      }
       rawText = (await res.json())?.candidates?.[0]?.content?.parts?.[0]?.text || "";
     } else {
       const headers = { "Content-Type": "application/json" }; if (apiKey) headers["Authorization"] = `Bearer ${apiKey}`;
       const res = await fetch(endpoint, { method: "POST", headers, body: JSON.stringify({ model, messages: [{ role: "system", content: "Respond strictly in valid JSON." }, { role: "user", content: prompt }], temperature: 0.2 }) });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) {
+        const errText = await res.text().catch(() => "");
+        throw new Error(`HTTP ${res.status}: ${errText.slice(0, 180)}`);
+      }
       rawText = (await res.json())?.choices?.[0]?.message?.content || "";
     }
     return extractJsonObject(rawText);
